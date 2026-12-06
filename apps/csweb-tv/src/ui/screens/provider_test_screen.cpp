@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/screens/provider_test_screen.hpp"
 
+#include "core/guard.hpp"
+#include "ui/screens/perde_denenen.hpp"
 #include "ui/theme/theme.hpp"
 #include "ui/widgets/glass_dialog.hpp"
 #include "ui/widgets/pill_button.hpp"
@@ -41,6 +43,10 @@ ProviderTestScreen::ProviderTestScreen(app::Services &s) : Screen("Eklentileri t
         }
     }, 64);
     start_->name = "tests.start";
+    remove_failed_ = &bar.add<PillButton>("Çalışmayanları kaldır", "trash", PillButton::Style::Glass,
+                                          [this](Ui &ui) { confirm_remove_failed(ui); }, 64);
+    remove_failed_->name = "tests.remove_failed";
+    remove_failed_->set_visible(false);
     summary_ = &bar.add<Label>("");
     summary_->set_align(Align::Start, Align::Center);
     list_ = &col.add<Column>(10);
@@ -58,6 +64,7 @@ void ProviderTestScreen::on_show(Ui &ui) {
 void ProviderTestScreen::start() {
     started_ = true;
     reported_ = false;
+    removed_.clear();
     tests_.clear();
     rows_.clear();
     list_->clear_children();
@@ -91,6 +98,7 @@ void ProviderTestScreen::refresh() {
         const auto &t = *tests_[i];
         std::string value = runtime::test_state_name(t.state());
         if (t.state() == runtime::ProviderTest::State::Running && !t.step().empty()) value += " · " + t.step();
+        if (removed_.count(perde::file_id(t.provider().plugin))) value += " · eklenti kaldırıldı";
         if (i < rows_.size()) rows_[i]->set_value(value);
         passed += t.state() == runtime::ProviderTest::State::Passed;
         failed += t.state() == runtime::ProviderTest::State::Failed;
@@ -105,6 +113,11 @@ void ProviderTestScreen::refresh() {
     }
     start_->set_text(running > 0 ? "Durdur" : started_ ? "Yeniden başlat" : "Başlat");
     start_->set_icon(running > 0 ? "pause" : "play");
+    if (remove_failed_) {
+        const size_t n = running == 0 && !removing_ ? failed_plugins().size() : 0;
+        remove_failed_->set_visible(n > 0);
+        remove_failed_->set_text("Çalışmayanları kaldır (" + std::to_string(n) + ")");
+    }
     if (started_ && running == 0 && !tests_.empty() && !reported_) {
         reported_ = true;
         for (const auto &t : tests_)
@@ -121,8 +134,73 @@ void ProviderTestScreen::show_log(Ui &ui, size_t index) {
     auto &view = d->body().add<TextView>(text.empty() ? "Başlamadı." : text, TextRole::Small);
     view.set_width(Dim::fixed(GlassDialog::kContentWidth)).set_height(Dim::fixed(520));
     view.name = "tests.log";
+    const std::string id = perde::file_id(t.provider().plugin);
+    if (t.state() == runtime::ProviderTest::State::Failed && !removing_ && !removed_.count(id)) {
+        d->add_button("Eklentiyi kaldır", [this, id](Ui &) { remove_plugins({id}); });
+    }
     d->add_button("Kapat");
     ui.show_dialog(std::move(d));
+}
+
+std::vector<std::string> ProviderTestScreen::failed_plugins() const {
+    // A plugin can hold several providers: it goes only when none of them passed.
+    std::set<std::string> passed, failed;
+    for (const auto &t : tests_) {
+        const std::string id = perde::file_id(t->provider().plugin);
+        if (id.empty() || removed_.count(id)) continue;
+        if (t->state() == runtime::ProviderTest::State::Passed) passed.insert(id);
+        else if (t->state() == runtime::ProviderTest::State::Failed) failed.insert(id);
+    }
+    std::vector<std::string> out;
+    for (const auto &id : failed) {
+        if (passed.count(id)) continue;
+        for (const auto &p : s_.plugins->installed()) {
+            if (p.id == id) out.push_back(id);
+        }
+    }
+    return out;
+}
+
+void ProviderTestScreen::confirm_remove_failed(Ui &ui) {
+    const auto ids = failed_plugins();
+    if (ids.empty()) return;
+    std::string names;
+    for (const auto &id : ids) {
+        for (const auto &p : s_.plugins->installed()) {
+            if (p.id == id) names += (names.empty() ? "" : ", ") + (p.name.empty() ? p.internal_name : p.name);
+        }
+    }
+    auto d = std::make_unique<GlassDialog>(std::to_string(ids.size()) + " eklenti kaldırılsın mı?",
+                                           "Testten geçemeyenler: " + names +
+                                               ". Sonra depodan yine kurabilirsin.");
+    d->add_button("Vazgeç");
+    d->add_button("Kaldır", [this, ids](Ui &) { remove_plugins(ids); }).name = "tests.remove_failed.ok";
+    ui.show_dialog(std::move(d));
+}
+
+void ProviderTestScreen::remove_plugins(std::vector<std::string> ids) {
+    // One after another: each uninstall unloads its plugin in the runtime first.
+    if (ids.empty()) {
+        removing_ = false;
+        refresh();
+        if (Ui *u = ui()) {
+            u->toast("Kaldırıldı", 2000);
+            u->focus(start_);
+        }
+        return;
+    }
+    removing_ = true;
+    const std::string id = ids.back();
+    ids.pop_back();
+    for (const auto &p : s_.plugins->installed()) {
+        if (p.id == id) perde::mark_failed(*s_.settings, p.id, p.version);
+    }
+    refresh();
+    s_.plugins->uninstall(id, core::guarded(life_.weak(), [this, id, ids](bool ok, const std::string &error) {
+        if (ok) removed_.insert(id);
+        else if (Ui *u = ui()) u->toast(error, 3000);
+        remove_plugins(ids);
+    }));
 }
 
 }  // namespace csweb::ui

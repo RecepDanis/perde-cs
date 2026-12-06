@@ -2,12 +2,17 @@
 #include "ui/screens/extensions_screen.hpp"
 
 #include "core/guard.hpp"
+#include "plugins/repository.hpp"
 #include "plugins/settings_support.hpp"
+#include "ui/screens/perde_denenen.hpp"
 #include "ui/theme/theme.hpp"
 #include "ui/widgets/glass_dialog.hpp"
 #include "ui/widgets/pill_button.hpp"
 
 #include "wnk/log.hpp"
+
+#include <algorithm>
+#include <random>
 
 namespace csweb::ui {
 
@@ -171,6 +176,10 @@ RepositoryScreen::RepositoryScreen(app::Services &s, plugins::RepositoryData rep
     : Screen(repo.name), s_(s), repo_(std::move(repo)) {
     name = "repository";
     auto &col = page(*this, repo_.name.empty() ? "Depo" : repo_.name, repo_.url);
+    auto &bar = col.add<wnk::ui::Row>(16);
+    auto_button_ = &bar.add<PillButton>("Dene ve kur", "play", PillButton::Style::Primary,
+                                        [this](Ui &ui) { toggle_auto(ui); }, 64);
+    auto_button_->name = "repository.auto";
     status_ = &col.add<Label>("Eklentiler yükleniyor…");
     status_->set_muted(true).set_max_lines(3);
     list_ = &col.add<Column>(14);
@@ -207,6 +216,8 @@ void RepositoryScreen::rebuild() {
     status_->set_text(!error_.empty() ? error_
                                       : std::to_string(plugins_.size()) + " eklenti · " + std::to_string(installed_count) +
                                             " kurulu");
+    if (auto_ != Auto::Off) auto_status();
+    const auto failed_set = settings::get_set(*s_.settings, perde::kFailedKey, {});
     // Installed plugins first, then the rest, each part under a heading and by name: a repository can
     // list dozens of plugins and the few in use should not have to be found among them.
     std::vector<const plugins::SitePlugin *> installed, available;
@@ -240,6 +251,8 @@ void RepositoryScreen::rebuild() {
         if (!sp.language.empty()) detail += "  ·  " + sp.language;
         for (const auto &t : sp.tv_types) detail += "  ·  " + t;
         if (sp.disabled()) detail += "  ·  çalışmıyor olarak işaretli";
+        if (!ip && failed_set.count(perde::failed_entry(plugins::plugin_id(repo_.url, sp.internal_name), sp.version)))
+            detail += "  ·  denendi, çalışmadı";
         if (ip) {
             auto it = s_.plugins->load_errors().find(ip->id);
             if (it != s_.plugins->load_errors().end() && !it->second.empty()) detail += "  ·  yüklenemedi: " + it->second;
@@ -343,6 +356,192 @@ void RepositoryScreen::open_settings(Ui &ui, const plugins::InstalledPlugin &p) 
                             }
                         }));
     ui.toast("Ayarlar açılıyor…", 1200);
+}
+
+// ---- Perde: try and install ---------------------------------------------------------------------------
+
+void RepositoryScreen::toggle_auto(Ui &ui) {
+    if (auto_ != Auto::Off) {
+        auto_stop_ = true;  // after the plugin being tried
+        auto_status();
+        return;
+    }
+    if (fetching_) return;
+    const auto failed_set = settings::get_set(*s_.settings, perde::kFailedKey, {});
+    std::vector<plugins::SitePlugin> queue;
+    size_t skipped = 0;
+    for (const auto &sp : plugins_) {
+        if (sp.disabled() || s_.plugins->installed_plugin(repo_.url, sp.internal_name)) continue;
+        if (failed_set.count(perde::failed_entry(plugins::plugin_id(repo_.url, sp.internal_name), sp.version))) {
+            skipped++;
+            continue;
+        }
+        queue.push_back(sp);
+    }
+    if (queue.empty()) {
+        ui.toast(skipped ? "Denenecek eklenti kalmadı (" + std::to_string(skipped) + " tanesi daha önce çalışmadı)"
+                         : std::string("Denenecek eklenti yok, hepsi kurulu"), 3500);
+        return;
+    }
+    auto d = std::make_unique<GlassDialog>(
+        std::to_string(queue.size()) + " eklenti denensin mi?",
+        "Her biri sırayla kurulur ve test edilir (ana sayfa, arama, video bağlantısı). Çalışanlar kalır, "
+        "çalışmayanlar kaldırılır ve bir daha denenmez. Eklenti başına yaklaşık bir dakika; bu ekran açık kalmalı.");
+    d->add_button("Vazgeç");
+    d->add_button("Başla", [this, queue](Ui &) {
+        auto_queue_ = queue;
+        auto_index_ = 0;
+        auto_ok_ = auto_failed_ = 0;
+        auto_stop_ = false;
+        auto_ = Auto::Next;
+        auto_status();
+    }).name = "repository.auto.ok";
+    ui.show_dialog(std::move(d));
+}
+
+void RepositoryScreen::update(Ui &ui, float dt) {
+    Screen::update(ui, dt);
+    if (auto_ != Auto::Off) auto_step(ui);
+}
+
+void RepositoryScreen::auto_step(Ui &ui) {
+    const double now = ui.now_ms();
+    switch (auto_) {
+        case Auto::Next: {
+            if (auto_stop_ || auto_index_ >= auto_queue_.size()) {
+                auto_ = Auto::Off;
+                busy_.clear();
+                ui.toast("Bitti: " + std::to_string(auto_ok_) + " eklenti kuruldu, " + std::to_string(auto_failed_) +
+                             " çalışmadı", 6000);
+                WNK_LOGI(kCat, "try and install: %d kept, %d failed", auto_ok_, auto_failed_);
+                auto_status();
+                rebuild();
+                return;
+            }
+            const plugins::SitePlugin sp = auto_queue_[auto_index_];
+            if (s_.plugins->installed_plugin(repo_.url, sp.internal_name)) {  // installed meanwhile
+                auto_index_++;
+                return;
+            }
+            auto_id_ = plugins::plugin_id(repo_.url, sp.internal_name);
+            busy_ = sp.internal_name;
+            auto_ = Auto::Installing;
+            auto_since_ = now;
+            rebuild();
+            s_.plugins->install(repo_, sp, core::guarded(life_.weak(), [this](bool ok, const std::string &error) {
+                if (auto_ != Auto::Installing) return;
+                if (!ok) {  // nothing was installed
+                    WNK_LOGW(kCat, "try and install: %s not installed: %s", auto_id_.c_str(), error.c_str());
+                    auto_failed_++;
+                    auto_index_++;
+                    busy_.clear();
+                    auto_ = Auto::Next;
+                    return;
+                }
+                auto_ = Auto::Loading;
+                if (Ui *u = this->ui()) auto_since_ = u->now_ms();
+                auto_status();
+            }));
+            return;
+        }
+        case Auto::Loading: {
+            const auto &errors = s_.plugins->load_errors();
+            const auto it = errors.find(auto_id_);
+            if (it == errors.end()) {
+                if (now - auto_since_ > 120000) auto_remove(true);  // never loaded
+                return;
+            }
+            if (!it->second.empty()) {
+                auto_remove(true);
+                return;
+            }
+            std::random_device rd;
+            auto_tests_.clear();
+            for (const auto &p : s_.plugins->providers()) {
+                if (perde::file_id(p.plugin) != auto_id_) continue;
+                auto_tests_.push_back(std::make_unique<runtime::ProviderTest>(
+                    p,
+                    [this](nlohmann::json req, runtime::RuntimeClient::EventHandler ev, runtime::RuntimeClient::DoneHandler done) {
+                        return s_.runtime->request(std::move(req), std::move(ev), std::move(done));
+                    },
+                    [this](runtime::RuntimeClient::RequestId id) { s_.runtime->cancel(id); }, [] {}, rd()));
+            }
+            if (auto_tests_.empty()) {
+                auto_remove(true);
+                return;
+            }
+            for (auto &t : auto_tests_) t->start();
+            auto_ = Auto::Testing;
+            auto_since_ = now;
+            auto_status();
+            return;
+        }
+        case Auto::Testing: {
+            bool running = false, passed = false;
+            for (const auto &t : auto_tests_) {
+                running |= t->state() == runtime::ProviderTest::State::Running ||
+                           t->state() == runtime::ProviderTest::State::Waiting;
+                passed |= t->state() == runtime::ProviderTest::State::Passed;
+            }
+            if (passed) {  // one working provider is enough to keep the plugin
+                for (auto &t : auto_tests_) t->stop();
+                auto_tests_.clear();
+                auto_ok_++;
+                auto_index_++;
+                busy_.clear();
+                auto_ = Auto::Next;
+                rebuild();
+                return;
+            }
+            if (running && now - auto_since_ < 240000) return;
+            auto_remove(true);
+            return;
+        }
+        case Auto::Installing:
+        case Auto::Removing:
+        case Auto::Off:
+            return;
+    }
+}
+
+void RepositoryScreen::auto_remove(bool counted_failed) {
+    for (auto &t : auto_tests_) t->stop();
+    auto_tests_.clear();
+    auto_ = Auto::Removing;
+    if (auto_index_ < auto_queue_.size()) perde::mark_failed(*s_.settings, auto_id_, auto_queue_[auto_index_].version);
+    auto_status();
+    s_.plugins->uninstall(auto_id_, core::guarded(life_.weak(), [this, counted_failed](bool, const std::string &) {
+        if (counted_failed) auto_failed_++;
+        auto_index_++;
+        busy_.clear();
+        auto_ = Auto::Next;
+        rebuild();
+    }));
+}
+
+void RepositoryScreen::auto_status() {
+    if (!auto_button_) return;
+    if (auto_ == Auto::Off) {
+        auto_button_->set_text("Dene ve kur");
+        auto_button_->set_icon("play");
+        return;
+    }
+    auto_button_->set_text(auto_stop_ ? "Durduruluyor…" : "Durdur");
+    auto_button_->set_icon("pause");
+    const char *phase = auto_ == Auto::Installing ? "kuruluyor"
+                        : auto_ == Auto::Loading  ? "yükleniyor"
+                        : auto_ == Auto::Testing  ? "test ediliyor"
+                        : auto_ == Auto::Removing ? "çalışmadı, kaldırılıyor"
+                                                  : "";
+    std::string name;
+    if (auto_index_ < auto_queue_.size()) {
+        const auto &sp = auto_queue_[auto_index_];
+        name = sp.name.empty() ? sp.internal_name : sp.name;
+    }
+    status_->set_text("Deneniyor " + std::to_string(std::min(auto_index_ + 1, auto_queue_.size())) + "/" +
+                      std::to_string(auto_queue_.size()) + (name.empty() ? "" : ": " + name) +
+                      (*phase ? std::string(" · ") + phase : std::string()) + "   ·   çalışan " +
+                      std::to_string(auto_ok_) + ", çalışmayan " + std::to_string(auto_failed_));
 }
 
 }  // namespace csweb::ui

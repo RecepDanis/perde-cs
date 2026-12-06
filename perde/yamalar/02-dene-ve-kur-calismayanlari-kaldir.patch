@@ -1,0 +1,513 @@
+diff --git a/apps/csweb-tv/src/ui/screens/extensions_screen.cpp b/apps/csweb-tv/src/ui/screens/extensions_screen.cpp
+index d34559c..bba1a67 100644
+--- a/apps/csweb-tv/src/ui/screens/extensions_screen.cpp
++++ b/apps/csweb-tv/src/ui/screens/extensions_screen.cpp
+@@ -2,13 +2,18 @@
+ #include "ui/screens/extensions_screen.hpp"
+ 
+ #include "core/guard.hpp"
++#include "plugins/repository.hpp"
+ #include "plugins/settings_support.hpp"
++#include "ui/screens/perde_denenen.hpp"
+ #include "ui/theme/theme.hpp"
+ #include "ui/widgets/glass_dialog.hpp"
+ #include "ui/widgets/pill_button.hpp"
+ 
+ #include "wnk/log.hpp"
+ 
++#include <algorithm>
++#include <random>
++
+ namespace csweb::ui {
+ 
+ using namespace wnk::ui;
+@@ -171,6 +176,10 @@ RepositoryScreen::RepositoryScreen(app::Services &s, plugins::RepositoryData rep
+     : Screen(repo.name), s_(s), repo_(std::move(repo)) {
+     name = "repository";
+     auto &col = page(*this, repo_.name.empty() ? "Depo" : repo_.name, repo_.url);
++    auto &bar = col.add<wnk::ui::Row>(16);
++    auto_button_ = &bar.add<PillButton>("Dene ve kur", "play", PillButton::Style::Primary,
++                                        [this](Ui &ui) { toggle_auto(ui); }, 64);
++    auto_button_->name = "repository.auto";
+     status_ = &col.add<Label>("Eklentiler yükleniyor…");
+     status_->set_muted(true).set_max_lines(3);
+     list_ = &col.add<Column>(14);
+@@ -207,6 +216,8 @@ void RepositoryScreen::rebuild() {
+     status_->set_text(!error_.empty() ? error_
+                                       : std::to_string(plugins_.size()) + " eklenti · " + std::to_string(installed_count) +
+                                             " kurulu");
++    if (auto_ != Auto::Off) auto_status();
++    const auto failed_set = settings::get_set(*s_.settings, perde::kFailedKey, {});
+     // Installed plugins first, then the rest, each part under a heading and by name: a repository can
+     // list dozens of plugins and the few in use should not have to be found among them.
+     std::vector<const plugins::SitePlugin *> installed, available;
+@@ -240,6 +251,8 @@ void RepositoryScreen::rebuild() {
+         if (!sp.language.empty()) detail += "  ·  " + sp.language;
+         for (const auto &t : sp.tv_types) detail += "  ·  " + t;
+         if (sp.disabled()) detail += "  ·  çalışmıyor olarak işaretli";
++        if (!ip && failed_set.count(perde::failed_entry(plugins::plugin_id(repo_.url, sp.internal_name), sp.version)))
++            detail += "  ·  denendi, çalışmadı";
+         if (ip) {
+             auto it = s_.plugins->load_errors().find(ip->id);
+             if (it != s_.plugins->load_errors().end() && !it->second.empty()) detail += "  ·  yüklenemedi: " + it->second;
+@@ -345,4 +358,190 @@ void RepositoryScreen::open_settings(Ui &ui, const plugins::InstalledPlugin &p)
+     ui.toast("Ayarlar açılıyor…", 1200);
+ }
+ 
++// ---- Perde: try and install ---------------------------------------------------------------------------
++
++void RepositoryScreen::toggle_auto(Ui &ui) {
++    if (auto_ != Auto::Off) {
++        auto_stop_ = true;  // after the plugin being tried
++        auto_status();
++        return;
++    }
++    if (fetching_) return;
++    const auto failed_set = settings::get_set(*s_.settings, perde::kFailedKey, {});
++    std::vector<plugins::SitePlugin> queue;
++    size_t skipped = 0;
++    for (const auto &sp : plugins_) {
++        if (sp.disabled() || s_.plugins->installed_plugin(repo_.url, sp.internal_name)) continue;
++        if (failed_set.count(perde::failed_entry(plugins::plugin_id(repo_.url, sp.internal_name), sp.version))) {
++            skipped++;
++            continue;
++        }
++        queue.push_back(sp);
++    }
++    if (queue.empty()) {
++        ui.toast(skipped ? "Denenecek eklenti kalmadı (" + std::to_string(skipped) + " tanesi daha önce çalışmadı)"
++                         : std::string("Denenecek eklenti yok, hepsi kurulu"), 3500);
++        return;
++    }
++    auto d = std::make_unique<GlassDialog>(
++        std::to_string(queue.size()) + " eklenti denensin mi?",
++        "Her biri sırayla kurulur ve test edilir (ana sayfa, arama, video bağlantısı). Çalışanlar kalır, "
++        "çalışmayanlar kaldırılır ve bir daha denenmez. Eklenti başına yaklaşık bir dakika; bu ekran açık kalmalı.");
++    d->add_button("Vazgeç");
++    d->add_button("Başla", [this, queue](Ui &) {
++        auto_queue_ = queue;
++        auto_index_ = 0;
++        auto_ok_ = auto_failed_ = 0;
++        auto_stop_ = false;
++        auto_ = Auto::Next;
++        auto_status();
++    }).name = "repository.auto.ok";
++    ui.show_dialog(std::move(d));
++}
++
++void RepositoryScreen::update(Ui &ui, float dt) {
++    Screen::update(ui, dt);
++    if (auto_ != Auto::Off) auto_step(ui);
++}
++
++void RepositoryScreen::auto_step(Ui &ui) {
++    const double now = ui.now_ms();
++    switch (auto_) {
++        case Auto::Next: {
++            if (auto_stop_ || auto_index_ >= auto_queue_.size()) {
++                auto_ = Auto::Off;
++                busy_.clear();
++                ui.toast("Bitti: " + std::to_string(auto_ok_) + " eklenti kuruldu, " + std::to_string(auto_failed_) +
++                             " çalışmadı", 6000);
++                WNK_LOGI(kCat, "try and install: %d kept, %d failed", auto_ok_, auto_failed_);
++                auto_status();
++                rebuild();
++                return;
++            }
++            const plugins::SitePlugin sp = auto_queue_[auto_index_];
++            if (s_.plugins->installed_plugin(repo_.url, sp.internal_name)) {  // installed meanwhile
++                auto_index_++;
++                return;
++            }
++            auto_id_ = plugins::plugin_id(repo_.url, sp.internal_name);
++            busy_ = sp.internal_name;
++            auto_ = Auto::Installing;
++            auto_since_ = now;
++            rebuild();
++            s_.plugins->install(repo_, sp, core::guarded(life_.weak(), [this](bool ok, const std::string &error) {
++                if (auto_ != Auto::Installing) return;
++                if (!ok) {  // nothing was installed
++                    WNK_LOGW(kCat, "try and install: %s not installed: %s", auto_id_.c_str(), error.c_str());
++                    auto_failed_++;
++                    auto_index_++;
++                    busy_.clear();
++                    auto_ = Auto::Next;
++                    return;
++                }
++                auto_ = Auto::Loading;
++                if (Ui *u = this->ui()) auto_since_ = u->now_ms();
++                auto_status();
++            }));
++            return;
++        }
++        case Auto::Loading: {
++            const auto &errors = s_.plugins->load_errors();
++            const auto it = errors.find(auto_id_);
++            if (it == errors.end()) {
++                if (now - auto_since_ > 120000) auto_remove(true);  // never loaded
++                return;
++            }
++            if (!it->second.empty()) {
++                auto_remove(true);
++                return;
++            }
++            std::random_device rd;
++            auto_tests_.clear();
++            for (const auto &p : s_.plugins->providers()) {
++                if (perde::file_id(p.plugin) != auto_id_) continue;
++                auto_tests_.push_back(std::make_unique<runtime::ProviderTest>(
++                    p,
++                    [this](nlohmann::json req, runtime::RuntimeClient::EventHandler ev, runtime::RuntimeClient::DoneHandler done) {
++                        return s_.runtime->request(std::move(req), std::move(ev), std::move(done));
++                    },
++                    [this](runtime::RuntimeClient::RequestId id) { s_.runtime->cancel(id); }, [] {}, rd()));
++            }
++            if (auto_tests_.empty()) {
++                auto_remove(true);
++                return;
++            }
++            for (auto &t : auto_tests_) t->start();
++            auto_ = Auto::Testing;
++            auto_since_ = now;
++            auto_status();
++            return;
++        }
++        case Auto::Testing: {
++            bool running = false, passed = false;
++            for (const auto &t : auto_tests_) {
++                running |= t->state() == runtime::ProviderTest::State::Running ||
++                           t->state() == runtime::ProviderTest::State::Waiting;
++                passed |= t->state() == runtime::ProviderTest::State::Passed;
++            }
++            if (passed) {  // one working provider is enough to keep the plugin
++                for (auto &t : auto_tests_) t->stop();
++                auto_tests_.clear();
++                auto_ok_++;
++                auto_index_++;
++                busy_.clear();
++                auto_ = Auto::Next;
++                rebuild();
++                return;
++            }
++            if (running && now - auto_since_ < 240000) return;
++            auto_remove(true);
++            return;
++        }
++        case Auto::Installing:
++        case Auto::Removing:
++        case Auto::Off:
++            return;
++    }
++}
++
++void RepositoryScreen::auto_remove(bool counted_failed) {
++    for (auto &t : auto_tests_) t->stop();
++    auto_tests_.clear();
++    auto_ = Auto::Removing;
++    if (auto_index_ < auto_queue_.size()) perde::mark_failed(*s_.settings, auto_id_, auto_queue_[auto_index_].version);
++    auto_status();
++    s_.plugins->uninstall(auto_id_, core::guarded(life_.weak(), [this, counted_failed](bool, const std::string &) {
++        if (counted_failed) auto_failed_++;
++        auto_index_++;
++        busy_.clear();
++        auto_ = Auto::Next;
++        rebuild();
++    }));
++}
++
++void RepositoryScreen::auto_status() {
++    if (!auto_button_) return;
++    if (auto_ == Auto::Off) {
++        auto_button_->set_text("Dene ve kur");
++        auto_button_->set_icon("play");
++        return;
++    }
++    auto_button_->set_text(auto_stop_ ? "Durduruluyor…" : "Durdur");
++    auto_button_->set_icon("pause");
++    const char *phase = auto_ == Auto::Installing ? "kuruluyor"
++                        : auto_ == Auto::Loading  ? "yükleniyor"
++                        : auto_ == Auto::Testing  ? "test ediliyor"
++                        : auto_ == Auto::Removing ? "çalışmadı, kaldırılıyor"
++                                                  : "";
++    std::string name;
++    if (auto_index_ < auto_queue_.size()) {
++        const auto &sp = auto_queue_[auto_index_];
++        name = sp.name.empty() ? sp.internal_name : sp.name;
++    }
++    status_->set_text("Deneniyor " + std::to_string(std::min(auto_index_ + 1, auto_queue_.size())) + "/" +
++                      std::to_string(auto_queue_.size()) + (name.empty() ? "" : ": " + name) +
++                      (*phase ? std::string(" · ") + phase : std::string()) + "   ·   çalışan " +
++                      std::to_string(auto_ok_) + ", çalışmayan " + std::to_string(auto_failed_));
++}
++
+ }  // namespace csweb::ui
+diff --git a/apps/csweb-tv/src/ui/screens/extensions_screen.hpp b/apps/csweb-tv/src/ui/screens/extensions_screen.hpp
+index d1c9f72..4a99840 100644
+--- a/apps/csweb-tv/src/ui/screens/extensions_screen.hpp
++++ b/apps/csweb-tv/src/ui/screens/extensions_screen.hpp
+@@ -7,11 +7,17 @@
+ #pragma once
+ 
+ #include "app/router.hpp"
++#include "runtime/provider_test.hpp"
+ 
+ #include "wnk/ui/navigation.hpp"
+ 
++#include <memory>
++#include <vector>
++
+ namespace csweb::ui {
+ 
++class PillButton;
++
+ class ExtensionsScreen : public wnk::ui::Screen {
+  public:
+     explicit ExtensionsScreen(app::Services &s);
+@@ -30,12 +36,33 @@ class ExtensionsScreen : public wnk::ui::Screen {
+ };
+ 
+ // One repository's plugins (CloudStream's PluginsFragment): install, update, remove, settings.
++// Perde: "Try and install" installs the plugins not installed yet one at a time, runs the provider
++// test on each (as the test screen does) and removes the ones none of whose providers pass; those
++// are remembered and skipped next time (a new version is tried again).
+ class RepositoryScreen : public wnk::ui::Screen {
+  public:
+     RepositoryScreen(app::Services &s, plugins::RepositoryData repo);
+     void on_show(wnk::ui::Ui &ui) override;
+ 
++ protected:
++    void update(wnk::ui::Ui &ui, float dt) override;
++
+  private:
++    enum class Auto { Off, Next, Installing, Loading, Testing, Removing };
++    void toggle_auto(wnk::ui::Ui &ui);
++    void auto_step(wnk::ui::Ui &ui);
++    void auto_remove(bool counted_failed);
++    void auto_status();
++    Auto auto_ = Auto::Off;
++    std::vector<plugins::SitePlugin> auto_queue_;
++    size_t auto_index_ = 0;
++    std::string auto_id_;  // installed id of the plugin being tried
++    double auto_since_ = 0;
++    int auto_ok_ = 0, auto_failed_ = 0;
++    bool auto_stop_ = false;
++    std::vector<std::unique_ptr<runtime::ProviderTest>> auto_tests_;
++    PillButton *auto_button_ = nullptr;
++
+     void fetch();
+     void rebuild();
+     void open_settings(wnk::ui::Ui &ui, const plugins::InstalledPlugin &p);
+diff --git a/apps/csweb-tv/src/ui/screens/perde_denenen.hpp b/apps/csweb-tv/src/ui/screens/perde_denenen.hpp
+new file mode 100644
+index 0000000..b29d4c8
+--- /dev/null
++++ b/apps/csweb-tv/src/ui/screens/perde_denenen.hpp
+@@ -0,0 +1,37 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++//
++// Perde: plugins that were tested and did not work (by the test screen or the repository's "Try and
++// install"), remembered per plugin version so a later "Try and install" skips them; a new version of
++// the plugin is tried again.
++#pragma once
++
++#include "settings/preferences.hpp"
++#include "settings/settings_store.hpp"
++
++#include <string>
++
++namespace csweb::ui::perde {
++
++inline constexpr const char *kFailedKey = "perde_calismayan";
++
++// The installed plugin id of a provider (the runtime names the plugin file "<id>.cs3").
++inline std::string file_id(const std::string &path) {
++    const size_t slash = path.find_last_of('/');
++    std::string name = slash == std::string::npos ? path : path.substr(slash + 1);
++    const size_t dot = name.rfind(".cs3");
++    return dot == std::string::npos ? name : name.substr(0, dot);
++}
++
++inline std::string failed_entry(const std::string &id, int version) { return id + "@" + std::to_string(version); }
++
++inline bool is_failed(const settings::SettingsStore &s, const std::string &id, int version) {
++    return settings::get_set(s, kFailedKey, {}).count(failed_entry(id, version)) > 0;
++}
++
++inline void mark_failed(settings::SettingsStore &s, const std::string &id, int version) {
++    auto set = settings::get_set(s, kFailedKey, {});
++    set.insert(failed_entry(id, version));
++    settings::put_set(s, kFailedKey, set);
++}
++
++}  // namespace csweb::ui::perde
+diff --git a/apps/csweb-tv/src/ui/screens/provider_test_screen.cpp b/apps/csweb-tv/src/ui/screens/provider_test_screen.cpp
+index 4e21d0d..d7dfd08 100644
+--- a/apps/csweb-tv/src/ui/screens/provider_test_screen.cpp
++++ b/apps/csweb-tv/src/ui/screens/provider_test_screen.cpp
+@@ -1,6 +1,8 @@
+ // SPDX-License-Identifier: GPL-3.0-or-later
+ #include "ui/screens/provider_test_screen.hpp"
+ 
++#include "core/guard.hpp"
++#include "ui/screens/perde_denenen.hpp"
+ #include "ui/theme/theme.hpp"
+ #include "ui/widgets/glass_dialog.hpp"
+ #include "ui/widgets/pill_button.hpp"
+@@ -41,6 +43,10 @@ ProviderTestScreen::ProviderTestScreen(app::Services &s) : Screen("Eklentileri t
+         }
+     }, 64);
+     start_->name = "tests.start";
++    remove_failed_ = &bar.add<PillButton>("Çalışmayanları kaldır", "trash", PillButton::Style::Glass,
++                                          [this](Ui &ui) { confirm_remove_failed(ui); }, 64);
++    remove_failed_->name = "tests.remove_failed";
++    remove_failed_->set_visible(false);
+     summary_ = &bar.add<Label>("");
+     summary_->set_align(Align::Start, Align::Center);
+     list_ = &col.add<Column>(10);
+@@ -58,6 +64,7 @@ void ProviderTestScreen::on_show(Ui &ui) {
+ void ProviderTestScreen::start() {
+     started_ = true;
+     reported_ = false;
++    removed_.clear();
+     tests_.clear();
+     rows_.clear();
+     list_->clear_children();
+@@ -91,6 +98,7 @@ void ProviderTestScreen::refresh() {
+         const auto &t = *tests_[i];
+         std::string value = runtime::test_state_name(t.state());
+         if (t.state() == runtime::ProviderTest::State::Running && !t.step().empty()) value += " · " + t.step();
++        if (removed_.count(perde::file_id(t.provider().plugin))) value += " · eklenti kaldırıldı";
+         if (i < rows_.size()) rows_[i]->set_value(value);
+         passed += t.state() == runtime::ProviderTest::State::Passed;
+         failed += t.state() == runtime::ProviderTest::State::Failed;
+@@ -105,6 +113,11 @@ void ProviderTestScreen::refresh() {
+     }
+     start_->set_text(running > 0 ? "Durdur" : started_ ? "Yeniden başlat" : "Başlat");
+     start_->set_icon(running > 0 ? "pause" : "play");
++    if (remove_failed_) {
++        const size_t n = running == 0 && !removing_ ? failed_plugins().size() : 0;
++        remove_failed_->set_visible(n > 0);
++        remove_failed_->set_text("Çalışmayanları kaldır (" + std::to_string(n) + ")");
++    }
+     if (started_ && running == 0 && !tests_.empty() && !reported_) {
+         reported_ = true;
+         for (const auto &t : tests_)
+@@ -121,8 +134,73 @@ void ProviderTestScreen::show_log(Ui &ui, size_t index) {
+     auto &view = d->body().add<TextView>(text.empty() ? "Başlamadı." : text, TextRole::Small);
+     view.set_width(Dim::fixed(GlassDialog::kContentWidth)).set_height(Dim::fixed(520));
+     view.name = "tests.log";
++    const std::string id = perde::file_id(t.provider().plugin);
++    if (t.state() == runtime::ProviderTest::State::Failed && !removing_ && !removed_.count(id)) {
++        d->add_button("Eklentiyi kaldır", [this, id](Ui &) { remove_plugins({id}); });
++    }
+     d->add_button("Kapat");
+     ui.show_dialog(std::move(d));
+ }
+ 
++std::vector<std::string> ProviderTestScreen::failed_plugins() const {
++    // A plugin can hold several providers: it goes only when none of them passed.
++    std::set<std::string> passed, failed;
++    for (const auto &t : tests_) {
++        const std::string id = perde::file_id(t->provider().plugin);
++        if (id.empty() || removed_.count(id)) continue;
++        if (t->state() == runtime::ProviderTest::State::Passed) passed.insert(id);
++        else if (t->state() == runtime::ProviderTest::State::Failed) failed.insert(id);
++    }
++    std::vector<std::string> out;
++    for (const auto &id : failed) {
++        if (passed.count(id)) continue;
++        for (const auto &p : s_.plugins->installed()) {
++            if (p.id == id) out.push_back(id);
++        }
++    }
++    return out;
++}
++
++void ProviderTestScreen::confirm_remove_failed(Ui &ui) {
++    const auto ids = failed_plugins();
++    if (ids.empty()) return;
++    std::string names;
++    for (const auto &id : ids) {
++        for (const auto &p : s_.plugins->installed()) {
++            if (p.id == id) names += (names.empty() ? "" : ", ") + (p.name.empty() ? p.internal_name : p.name);
++        }
++    }
++    auto d = std::make_unique<GlassDialog>(std::to_string(ids.size()) + " eklenti kaldırılsın mı?",
++                                           "Testten geçemeyenler: " + names +
++                                               ". Sonra depodan yine kurabilirsin.");
++    d->add_button("Vazgeç");
++    d->add_button("Kaldır", [this, ids](Ui &) { remove_plugins(ids); }).name = "tests.remove_failed.ok";
++    ui.show_dialog(std::move(d));
++}
++
++void ProviderTestScreen::remove_plugins(std::vector<std::string> ids) {
++    // One after another: each uninstall unloads its plugin in the runtime first.
++    if (ids.empty()) {
++        removing_ = false;
++        refresh();
++        if (Ui *u = ui()) {
++            u->toast("Kaldırıldı", 2000);
++            u->focus(start_);
++        }
++        return;
++    }
++    removing_ = true;
++    const std::string id = ids.back();
++    ids.pop_back();
++    for (const auto &p : s_.plugins->installed()) {
++        if (p.id == id) perde::mark_failed(*s_.settings, p.id, p.version);
++    }
++    refresh();
++    s_.plugins->uninstall(id, core::guarded(life_.weak(), [this, id, ids](bool ok, const std::string &error) {
++        if (ok) removed_.insert(id);
++        else if (Ui *u = ui()) u->toast(error, 3000);
++        remove_plugins(ids);
++    }));
++}
++
+ }  // namespace csweb::ui
+diff --git a/apps/csweb-tv/src/ui/screens/provider_test_screen.hpp b/apps/csweb-tv/src/ui/screens/provider_test_screen.hpp
+index a6f9199..b5c4e3a 100644
+--- a/apps/csweb-tv/src/ui/screens/provider_test_screen.hpp
++++ b/apps/csweb-tv/src/ui/screens/provider_test_screen.hpp
+@@ -4,6 +4,8 @@
+ // search, load and loadLinks with its plugin's own code (runtime/provider_test.hpp), all at once.
+ // The header counts passed and failed providers; a provider's row opens its log. Start runs the tests
+ // again, Stop cancels them.
++// Perde: a failed provider's log offers to remove its plugin, and "Remove the failed" removes, after
++// asking, every plugin none of whose providers passed (they are remembered as not working).
+ #pragma once
+ 
+ #include "app/router.hpp"
+@@ -12,6 +14,8 @@
+ #include "wnk/ui/navigation.hpp"
+ 
+ #include <memory>
++#include <set>
++#include <string>
+ #include <vector>
+ 
+ namespace wnk::ui {
+@@ -33,6 +37,9 @@ class ProviderTestScreen : public wnk::ui::Screen {
+     void stop();
+     void refresh();
+     void show_log(wnk::ui::Ui &ui, size_t index);
++    std::vector<std::string> failed_plugins() const;  // ids: plugins with no passed provider
++    void confirm_remove_failed(wnk::ui::Ui &ui);
++    void remove_plugins(std::vector<std::string> ids);
+ 
+     app::Services &s_;
+     std::vector<std::unique_ptr<runtime::ProviderTest>> tests_;
+@@ -40,8 +47,12 @@ class ProviderTestScreen : public wnk::ui::Screen {
+     wnk::ui::Label *summary_ = nullptr;
+     wnk::ui::Column *list_ = nullptr;
+     PillButton *start_ = nullptr;
++    PillButton *remove_failed_ = nullptr;
++    std::set<std::string> removed_;  // plugin ids removed here
++    bool removing_ = false;
+     bool started_ = false;
+     bool reported_ = false;  // results logged once all have finished
++    wnk::async::Lifetime life_;
+ };
+ 
+ }  // namespace csweb::ui
