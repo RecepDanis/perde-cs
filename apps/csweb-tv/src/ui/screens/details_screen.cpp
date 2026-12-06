@@ -54,7 +54,7 @@ DetailsScreen::DetailsScreen(app::Services &s, std::string provider, runtime::Se
     tags_->set_color(theme::kAccent).set_max_lines(1);
     plot_ = &head.add<Label>("");
     plot_->set_color(theme::kTextSecondary).set_font_size(theme::kLabel).set_max_lines(4);
-    // Notes and errors only; while loading, the button row says so (issue #26: a small "Loading…"
+    // Notes and errors only; while loading, the button row says so (issue #26: a small "Yükleniyor…"
     // above a lone bookmark button looked out of place).
     status_ = &head.add<Label>("");
     status_->set_color(theme::kTextSecondary).set_font_size(theme::kBody).set_max_lines(3);
@@ -62,20 +62,20 @@ DetailsScreen::DetailsScreen(app::Services &s, std::string provider, runtime::Se
 
     auto &buttons = content_->add<wnk::ui::Row>(20);
     buttons.set_padding({0, 10, 0, 10});
-    loading_ = &buttons.add<PillButton>("Loading…", "refresh", PillButton::Style::Glass, [](Ui &) {}, kActionH);
+    loading_ = &buttons.add<PillButton>("Yükleniyor…", "refresh", PillButton::Style::Glass, [](Ui &) {}, kActionH);
     loading_->set_frosted(true);
     loading_->set_focusable(false);
     loading_->name = "details.loading";
-    play_ = &buttons.add<PillButton>("Play", "play", PillButton::Style::Primary, [this](Ui &ui) {
+    play_ = &buttons.add<PillButton>("Oynat", "play", PillButton::Style::Primary, [this](Ui &ui) {
         const auto it = groups_.find(group_);
         play(ui, it != groups_.end() && !it->second.empty() ? &it->second.front() : nullptr);
     }, kActionH);
     play_->name = "details.play";
     play_->set_visible(false);
-    resume_ = &buttons.add<PillButton>("Resume", "play", PillButton::Style::Primary, [this](Ui &ui) { play_resume(ui); }, kActionH);
+    resume_ = &buttons.add<PillButton>("Devam et", "play", PillButton::Style::Primary, [this](Ui &ui) { play_resume(ui); }, kActionH);
     resume_->name = "details.resume";
     resume_->set_visible(false);
-    bookmark_ = &buttons.add<PillButton>("Add to library", "bookmark", PillButton::Style::Glass, [this](Ui &ui) { choose_list(ui); }, kActionH);
+    bookmark_ = &buttons.add<PillButton>("Kitaplığa ekle", "bookmark", PillButton::Style::Glass, [this](Ui &ui) { choose_list(ui); }, kActionH);
     bookmark_->set_frosted(true);
     bookmark_->name = "details.bookmark";
     library_sub_ = s_.library->changed.subscribe([this] { refresh_library(); });
@@ -94,7 +94,7 @@ DetailsScreen::DetailsScreen(app::Services &s, std::string provider, runtime::Se
     episodes_->set_width(Dim::fixed(1300));
     episodes_->set_focus_scope();
 
-    cast_title_ = &content_->add<Label>("Cast");
+    cast_title_ = &content_->add<Label>("Oyuncular");
     cast_title_->set_bold(true).set_font_size(theme::kHeadline).set_visible(false);
     cast_ = &content_->add<CollectionView>(Axis::Horizontal, 1, wnk::Size{180, 180 + 84}, 24);
     cast_->set_width(Dim::fill());
@@ -102,7 +102,7 @@ DetailsScreen::DetailsScreen(app::Services &s, std::string provider, runtime::Se
     cast_->set_visible(false);
     cast_->name = "details.cast";
 
-    more_title_ = &content_->add<Label>("More like this");
+    more_title_ = &content_->add<Label>("Benzerleri");
     more_title_->set_bold(true).set_font_size(theme::kHeadline).set_visible(false);
     more_ = &content_->add<CollectionView>(Axis::Horizontal, 1, wnk::Size{theme::kPosterW, theme::kPosterH + 56}, 28);
     more_->set_width(Dim::fill());
@@ -126,7 +126,7 @@ void DetailsScreen::load(Ui &) {
     // Opened before the plugins have loaded (Continue watching, the library, a link at start): wait
     // for the provider instead of failing with "no loaded provider".
     if (s_.plugins->provider(provider_) == nullptr && s_.plugins->loading()) {
-        loading_->set_text("Loading " + provider_ + "…");
+        loading_->set_text("Yükleniyor: " + provider_ + "…");
         if (!waiting_plugins_) {
             waiting_plugins_ = true;
             plugins_sub_ = s_.plugins_changed.subscribe([this] {
@@ -138,7 +138,7 @@ void DetailsScreen::load(Ui &) {
     }
     if (s_.plugins->provider(provider_) == nullptr) {
         loading_->set_visible(false);
-        status_->set_text(provider_ + " is not loaded. Install or enable its plugin in Settings › Extensions.");
+        status_->set_text(provider_ + " yüklü değil. Eklentisini Ayarlar › Eklentiler'den kur ya da aç.");
         status_->set_visible(true);
         return;
     }
@@ -161,7 +161,7 @@ void DetailsScreen::load(Ui &) {
             if (!*got) {
                 WNK_LOGW(kCat, "details failed: %s", error.c_str());
                 loading_->set_visible(false);
-                status_->set_text(error.empty() ? "This item could not be loaded." : "Could not load: " + error);
+                status_->set_text(error.empty() ? "Bu içerik yüklenemedi." : "Yüklenemedi: " + error);
                 status_->set_visible(true);
                 return;
             }
@@ -179,10 +179,10 @@ std::string DetailsScreen::group_label(const runtime::EpisodeGroup &g) const {
         for (const auto &s : details_.seasons) {
             if (s.season == g.season && present(s.name)) label = s.name;
         }
-        if (label.empty()) label = g.season > 0 ? "Season " + std::to_string(g.season) : "Episodes";
+        if (label.empty()) label = g.season > 0 ? "Sezon " + std::to_string(g.season) : "Bölümler";
     }
     if (!g.dub.empty()) label += (label.empty() ? "" : " · ") + g.dub;
-    return label.empty() ? "Episodes" : label;
+    return label.empty() ? "Bölümler" : label;
 }
 
 void DetailsScreen::show(Ui &ui) {
@@ -196,11 +196,11 @@ void DetailsScreen::show(Ui &ui) {
     };
     add(d.type);
     if (d.year > 0) add(std::to_string(d.year));
-    if (d.duration > 0) add(std::to_string(d.duration) + " min");
+    if (d.duration > 0) add(std::to_string(d.duration) + " dk");
     if (present(d.score)) add("★ " + d.score);
     add(d.content_rating);
     add(d.show_status);
-    if (d.coming_soon) add("Coming soon");
+    if (d.coming_soon) add("Yakında");
     meta_->set_text(meta);
     std::string tags;
     for (const auto &t : d.tags) tags += (tags.empty() ? "" : "  ·  ") + t;
@@ -211,7 +211,7 @@ void DetailsScreen::show(Ui &ui) {
 
     groups_ = d.episodes.empty() ? decltype(groups_){} : group_episodes(d.episodes);
     const bool episodic = !groups_.empty();
-    status_->set_text(d.coming_soon && !episodic && d.data_url.empty() ? "Not available yet." : "");
+    status_->set_text(d.coming_soon && !episodic && d.data_url.empty() ? "Henüz yayında değil." : "");
     status_->set_visible(!status_->text().empty());
     loading_->set_visible(false);
     play_->set_visible(episodic || !d.data_url.empty());
@@ -302,8 +302,8 @@ void DetailsScreen::show_group(const runtime::EpisodeGroup &g, size_t range) {
     if (!eps.empty()) {
         const auto &first = eps[r.start];
         play_->set_text(groups_.size() > 1 || first.season > 0
-                            ? "Play S" + std::to_string(first.season) + " E" + std::to_string(first.episode)
-                            : "Play E" + std::to_string(first.episode));
+                            ? "Oynat S" + std::to_string(first.season) + " E" + std::to_string(first.episode)
+                            : "Oynat B" + std::to_string(first.episode));
     }
     refresh_library();
 }
@@ -338,7 +338,7 @@ void DetailsScreen::play(Ui &ui, const runtime::Episode *ep) {
         t.data = details_.data_url;
     }
     if (t.data.empty()) {
-        ui.toast("Nothing to play for this item.");
+        ui.toast("Bu içerikte oynatılacak bir şey yok.");
         return;
     }
     s_.router->open_sources(ui, t);
@@ -365,12 +365,12 @@ void DetailsScreen::refresh_library() {
     const library::Library &lib = s_.library->get();
     const library::Show sh = show_info();
     const library::WatchType wt = lib.watch_type(sh.provider, sh.url);
-    bookmark_->set_text(wt == library::WatchType::None ? "Add to library" : library::watch_type_label(wt));
+    bookmark_->set_text(wt == library::WatchType::None ? "Kitaplığa ekle" : library::watch_type_label(wt));
     bookmark_->set_icon(wt == library::WatchType::None ? "bookmark" : "bookmark-filled");
     // Resume: series only (a movie resumes inside the player from its saved position).
     const auto r = loaded_ && !groups_.empty() ? lib.resume(sh.provider, sh.url) : std::nullopt;
     resume_->set_visible(r.has_value());
-    if (r) resume_->set_text("Resume " + (r->episode.season > 0 ? "S" + std::to_string(r->episode.season) + " " : std::string()) +
+    if (r) resume_->set_text("Devam et " + (r->episode.season > 0 ? "S" + std::to_string(r->episode.season) + " " : std::string()) +
                              "E" + std::to_string(r->episode.episode));
     for (auto &[row, data] : rows_) {
         const auto p = lib.view_pos(provider_, data);
@@ -389,19 +389,19 @@ void DetailsScreen::play_resume(Ui &ui) {
             return;
         }
     }
-    ui.toast("That episode is no longer listed by " + provider_ + ".");
+    ui.toast("Bu bölüm artık listede yok: " + provider_ + ".");
 }
 
 void DetailsScreen::choose_list(Ui &ui) {
     // CloudStream's bookmark menu: every WatchType, the current one marked, None removes it.
-    auto d = std::make_unique<GlassDialog>("Library");
+    auto d = std::make_unique<GlassDialog>("Kitaplık");
     Dialog *dlg = d.get();
     const library::Show sh = show_info();
     const library::WatchType cur = s_.library->get().watch_type(sh.provider, sh.url);
     std::vector<library::WatchType> types = library::watch_types();
     types.push_back(library::WatchType::None);
     for (library::WatchType t : types) {
-        const std::string text = t == library::WatchType::None ? "Remove from library" : library::watch_type_label(t);
+        const std::string text = t == library::WatchType::None ? "Kitaplıktan çıkar" : library::watch_type_label(t);
         auto &b = d->body().add<PillButton>(text, t == cur ? "check" : "", PillButton::Style::Glass, [this, dlg, sh, t](Ui &u) {
             s_.library->update([&](library::Library &lib) { lib.set_watch_type(sh, t, library::now_ms()); });
             dlg->dismiss(u);
@@ -409,7 +409,7 @@ void DetailsScreen::choose_list(Ui &ui) {
         b.name = "library.type." + std::to_string(static_cast<int>(t));
         if (t == library::WatchType::None) b.set_visible(cur != library::WatchType::None);
     }
-    d->add_button("Close");
+    d->add_button("Kapat");
     ui.show_dialog(std::move(d));
 }
 

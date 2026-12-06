@@ -125,14 +125,14 @@ int tv_type_ordinal(const std::string &name) {
 
 const std::vector<TypeChip> &type_chips() {
     static const std::vector<TypeChip> v = {
-        {"Movies", {"Movie"}},
-        {"TV Series", {"TvSeries"}},
+        {"Filmler", {"Movie"}},
+        {"Diziler", {"TvSeries"}},
         {"Anime", {"Anime", "OVA", "AnimeMovie"}},
-        {"Asian", {"AsianDrama"}},
-        {"Cartoons", {"Cartoon"}},
-        {"Documentaries", {"Documentary"}},
-        {"Livestreams", {"Live"}},
-        {"Torrents", {"Torrent"}},
+        {"Asya", {"AsianDrama"}},
+        {"Çizgi film", {"Cartoon"}},
+        {"Belgesel", {"Documentary"}},
+        {"Canlı yayın", {"Live"}},
+        {"Torrent", {"Torrent"}},
         {"NSFW", {"NSFW"}},
         {"Others", {"Others"}},
     };
@@ -240,7 +240,7 @@ std::vector<runtime::Provider> home_providers(const std::vector<runtime::Provide
 }
 
 const std::vector<DnsChoice> &dns_choices() {
-    static const std::vector<DnsChoice> v = {{"None", 0},   {"Google", 1}, {"Cloudflare", 2}, {"AdGuard", 4},
+    static const std::vector<DnsChoice> v = {{"Hiçbiri", 0},   {"Google", 1}, {"Cloudflare", 2}, {"AdGuard", 4},
                                              {"DNS.WATCH", 5}, {"Quad9", 6}, {"DNS.SB", 7}, {"Canadian Shield", 8}};
     return v;
 }
@@ -280,14 +280,14 @@ bool prefer_dolby_atmos(const SettingsStore &s) {
 
 const std::vector<Language> &subtitle_languages() {
     static const std::vector<Language> v = [] {
-        std::vector<Language> out = {{"", "None"}};
+        std::vector<Language> out = {{"", "Hiçbiri"}};
         for (const auto &l : language_data()) out.push_back({l.tag, l.name});
         return out;
     }();
     return v;
 }
 
-std::string subtitle_language(const SettingsStore &s) { return s.get_string(kSubtitleLang, "en"); }
+std::string subtitle_language(const SettingsStore &s) { return s.get_string(kSubtitleLang, "tr"); }
 
 bool subtitle_matches(const std::string &lang_field, const std::string &tag) {
     if (tag.empty()) return false;

@@ -67,13 +67,13 @@ ItemRow item_row(Column &list, const std::string &title, const std::string &deta
 
 // ---- Extensions ---------------------------------------------------------------------------------------
 
-ExtensionsScreen::ExtensionsScreen(app::Services &s) : Screen("Extensions"), s_(s) {
+ExtensionsScreen::ExtensionsScreen(app::Services &s) : Screen("Eklentiler"), s_(s) {
     name = "extensions";
-    auto &col = page(*this, "Extensions",
-                     "Add the repositories you trust, then install their plugins. Plugins run on this TV inside "
-                     "the plugin runtime; this app does not provide any.");
+    auto &col = page(*this, "Eklentiler",
+                     "Güvendiğin depoları ekle, sonra eklentilerini kur. Eklentiler bu TV'de, "
+                     "eklenti motorunun içinde çalışır; uygulama kendisi içerik sunmaz.");
     auto &actions = col.add<wnk::ui::Row>(16);
-    actions.add<PillButton>("Add repository", "plus", PillButton::Style::Primary, [this](Ui &ui) { open_add(ui); }, 64)
+    actions.add<PillButton>("Depo ekle", "plus", PillButton::Style::Primary, [this](Ui &ui) { open_add(ui); }, 64)
         .name = "extensions.add";
     summary_ = &col.add<Label>("");
     summary_->set_muted(true);
@@ -91,24 +91,24 @@ void ExtensionsScreen::rebuild() {
     list_->clear_children();
     const auto &repos = s_.plugins->repositories();
     const auto &installed = s_.plugins->installed();
-    summary_->set_text(std::to_string(repos.size()) + (repos.size() == 1 ? " repository · " : " repositories · ") +
-                       std::to_string(installed.size()) + " plugins installed · " +
-                       std::to_string(s_.plugins->providers().size()) + " providers loaded" +
-                       (s_.plugins->loading() ? " (loading…)" : ""));
+    summary_->set_text(std::to_string(repos.size()) + (repos.size() == 1 ? " depo · " : " depo · ") +
+                       std::to_string(installed.size()) + " eklenti kurulu · " +
+                       std::to_string(s_.plugins->providers().size()) + " kaynak yüklü" +
+                       (s_.plugins->loading() ? " (yükleniyor…)" : ""));
     if (repos.empty()) {
-        list_->add<Label>("No repositories yet.").set_muted(true);
+        list_->add<Label>("Henüz depo yok.").set_muted(true);
     }
     for (const auto &r : repos) {
         size_t count = 0;
         for (const auto &p : installed) count += p.repository_url == r.url;
         auto row = item_row(*list_, r.name.empty() ? r.url : r.name,
-                            r.url + "  ·  " + std::to_string(count) + " installed");
+                            r.url + "  ·  " + std::to_string(count) + " kurulu");
         const plugins::RepositoryData repo = r;
-        auto &open = row.buttons->add<PillButton>("Plugins", "chevron-right", PillButton::Style::Glass,
+        auto &open = row.buttons->add<PillButton>("Eklentiler", "chevron-right", PillButton::Style::Glass,
                                                   [this, repo](Ui &ui) { s_.router->open_repository(ui, repo); }, 60);
         open.name = "extensions.repo." + r.name;
         row.buttons->add<PillButton>("", "trash", PillButton::Style::Glass, [this, repo](Ui &ui) { confirm_remove(ui, repo); }, 60)
-            .accessible_label = "Remove repository";
+            .accessible_label = "Depoyu kaldır";
     }
     // Plugins whose repository is gone (or that failed to load) stay visible here.
     std::vector<const plugins::InstalledPlugin *> failed;
@@ -117,7 +117,7 @@ void ExtensionsScreen::rebuild() {
         if (it != s_.plugins->load_errors().end() && !it->second.empty()) failed.push_back(&p);
     }
     if (!failed.empty()) {
-        list_->add<Label>("Plugins that did not load").set_bold(true).set_font_size(theme::kHeadline);
+        list_->add<Label>("Yüklenemeyen eklentiler").set_bold(true).set_font_size(theme::kHeadline);
         for (const auto *p : failed) {
             item_row(*list_, p->name, s_.plugins->load_errors().at(p->id));
         }
@@ -125,18 +125,18 @@ void ExtensionsScreen::rebuild() {
 }
 
 void ExtensionsScreen::open_add(Ui &ui) {
-    auto d = std::make_unique<GlassDialog>("Add repository", "A repository URL, a cloudstreamrepo:// link or a shortcode.");
+    auto d = std::make_unique<GlassDialog>("Depo ekle", "Depo adresi, cloudstreamrepo:// bağlantısı ya da kısa kod.");
     Dialog *dlg = d.get();
-    auto &field = d->body().add<TextField>("https://… or shortcode");
+    auto &field = d->body().add<TextField>("https://… ya da kısa kod");
     field.set_width(Dim::fixed(800));
     field.name = "extensions.add.url";
     TextField *f = &field;
     auto submit = [this, f](Ui &u) {
         const std::string typed = f->text();
         if (typed.empty()) return;
-        u.toast("Adding repository…", 1500);
+        u.toast("Depo ekleniyor…", 1500);
         s_.plugins->add_repository(typed, core::guarded(life_.weak(), [this](bool ok, const std::string &error) {
-            if (Ui *v = this->ui()) v->toast(ok ? "Repository added" : error, ok ? 2000 : 4000);
+            if (Ui *v = this->ui()) v->toast(ok ? "Depo eklendi" : error, ok ? 2000 : 4000);
             rebuild();
         }));
     };
@@ -144,17 +144,17 @@ void ExtensionsScreen::open_add(Ui &ui) {
         submit(u);
         dlg->dismiss(u);
     });
-    d->add_button("Cancel");
-    d->add_button("Add", submit).name = "extensions.add.ok";
+    d->add_button("Vazgeç");
+    d->add_button("Ekle", submit).name = "extensions.add.ok";
     ui.show_dialog(std::move(d));
     ui.focus(f);
 }
 
 void ExtensionsScreen::confirm_remove(Ui &ui, const plugins::RepositoryData &repo) {
-    auto d = std::make_unique<GlassDialog>("Remove " + (repo.name.empty() ? repo.url : repo.name) + "?",
-                                      "Its installed plugins are removed too.");
-    d->add_button("Cancel");
-    d->add_button("Remove", [this, repo](Ui &) {
+    auto d = std::make_unique<GlassDialog>("Kaldırılsın mı: " + (repo.name.empty() ? repo.url : repo.name) + "?",
+                                      "Kurulu eklentileri de kaldırılır.");
+    d->add_button("Vazgeç");
+    d->add_button("Kaldır", [this, repo](Ui &) {
         s_.plugins->remove_repository(repo.url, core::guarded(life_.weak(), [this](bool ok, const std::string &error) {
             if (!ok) {
                 if (Ui *u = this->ui()) u->toast(error, 4000);
@@ -170,8 +170,8 @@ void ExtensionsScreen::confirm_remove(Ui &ui, const plugins::RepositoryData &rep
 RepositoryScreen::RepositoryScreen(app::Services &s, plugins::RepositoryData repo)
     : Screen(repo.name), s_(s), repo_(std::move(repo)) {
     name = "repository";
-    auto &col = page(*this, repo_.name.empty() ? "Repository" : repo_.name, repo_.url);
-    status_ = &col.add<Label>("Loading plugins…");
+    auto &col = page(*this, repo_.name.empty() ? "Depo" : repo_.name, repo_.url);
+    status_ = &col.add<Label>("Eklentiler yükleniyor…");
     status_->set_muted(true).set_max_lines(3);
     list_ = &col.add<Column>(14);
     list_->set_width(Dim::fill());
@@ -205,8 +205,8 @@ void RepositoryScreen::rebuild() {
     size_t installed_count = 0;
     for (const auto &sp : plugins_) installed_count += s_.plugins->installed_plugin(repo_.url, sp.internal_name) != nullptr;
     status_->set_text(!error_.empty() ? error_
-                                      : std::to_string(plugins_.size()) + " plugins · " + std::to_string(installed_count) +
-                                            " installed");
+                                      : std::to_string(plugins_.size()) + " eklenti · " + std::to_string(installed_count) +
+                                            " kurulu");
     // Installed plugins first, then the rest, each part under a heading and by name: a repository can
     // list dozens of plugins and the few in use should not have to be found among them.
     std::vector<const plugins::SitePlugin *> installed, available;
@@ -217,26 +217,26 @@ void RepositoryScreen::rebuild() {
         list_->add<Label>(text).set_bold(true).set_color(theme::kAccent).set_padding({0, 16, 0, 0});
     };
     for (size_t k = 0; k < installed.size() + available.size(); k++) {
-        if (k == 0 && !installed.empty()) heading("Installed · " + std::to_string(installed.size()));
-        if (k == installed.size() && !available.empty()) heading("Available · " + std::to_string(available.size()));
+        if (k == 0 && !installed.empty()) heading("Kurulu · " + std::to_string(installed.size()));
+        if (k == installed.size() && !available.empty()) heading("Kurulabilir · " + std::to_string(available.size()));
         const plugins::SitePlugin &sp = k < installed.size() ? *installed[k] : *available[k - installed.size()];
         const plugins::InstalledPlugin *ip = s_.plugins->installed_plugin(repo_.url, sp.internal_name);
         std::string detail = "v" + std::to_string(sp.version);
         if (!sp.language.empty()) detail += "  ·  " + sp.language;
         for (const auto &t : sp.tv_types) detail += "  ·  " + t;
-        if (sp.disabled()) detail += "  ·  marked as not working";
+        if (sp.disabled()) detail += "  ·  çalışmıyor olarak işaretli";
         if (ip) {
             auto it = s_.plugins->load_errors().find(ip->id);
-            if (it != s_.plugins->load_errors().end() && !it->second.empty()) detail += "  ·  did not load: " + it->second;
-            else if (!ip->enabled) detail += "  ·  disabled";
-            else detail += "  ·  installed v" + std::to_string(ip->version);
+            if (it != s_.plugins->load_errors().end() && !it->second.empty()) detail += "  ·  yüklenemedi: " + it->second;
+            else if (!ip->enabled) detail += "  ·  kapalı";
+            else detail += "  ·  kurulu sürüm " + std::to_string(ip->version);
         }
         if (!sp.description.empty()) detail += "\n" + sp.description;
         auto row = item_row(*list_, sp.name.empty() ? sp.internal_name : sp.name, detail);
         const plugins::SitePlugin plugin = sp;
         if (busy_ == sp.internal_name) {
             // Focusable, so focus stays on this row while the work runs.
-            row.buttons->add<PillButton>(ip ? "Working…" : "Installing…", "", PillButton::Style::Glass, ClickHandler{}, 60)
+            row.buttons->add<PillButton>(ip ? "İşleniyor…" : "Kuruluyor…", "", PillButton::Style::Glass, ClickHandler{}, 60)
                 .name = "plugin.busy." + sp.internal_name;
             continue;
         }
@@ -248,9 +248,9 @@ void RepositoryScreen::rebuild() {
             });
         };
         if (!ip) {
-            auto &b = row.buttons->add<PillButton>("Install", "download", PillButton::Style::Glass, [this, plugin, finish](Ui &) {
+            auto &b = row.buttons->add<PillButton>("Kur", "download", PillButton::Style::Glass, [this, plugin, finish](Ui &) {
                 busy_ = plugin.internal_name;
-                s_.plugins->install(repo_, plugin, finish("Installed"));
+                s_.plugins->install(repo_, plugin, finish("Kuruldu"));
                 rebuild();
             }, 60);
             b.name = "plugin.install." + sp.internal_name;
@@ -258,9 +258,9 @@ void RepositoryScreen::rebuild() {
             continue;
         }
         if (plugins::is_outdated(sp.version, ip->version)) {
-            row.buttons->add<PillButton>("Update", "refresh", PillButton::Style::Glass, [this, plugin, finish](Ui &) {
+            row.buttons->add<PillButton>("Güncelle", "refresh", PillButton::Style::Glass, [this, plugin, finish](Ui &) {
                 busy_ = plugin.internal_name;
-                s_.plugins->install(repo_, plugin, finish("Updated"));
+                s_.plugins->install(repo_, plugin, finish("Güncellendi"));
                 rebuild();
             }, 60).name = "plugin.update." + sp.internal_name;
         }
@@ -269,15 +269,15 @@ void RepositoryScreen::rebuild() {
         if (s_.plugins->has_settings(mine.id)) {
             auto &settings = row.buttons->add<PillButton>("", "settings", PillButton::Style::Glass,
                                                           [this, mine](Ui &ui) { open_settings(ui, mine); }, 60);
-            settings.accessible_label = "Plugin settings";
+            settings.accessible_label = "Eklenti ayarları";
             settings.name = "plugin.settings." + sp.internal_name;
         }
         auto &remove = row.buttons->add<PillButton>("", "trash", PillButton::Style::Glass, [this, mine, finish](Ui &) {
             busy_ = mine.internal_name;
-            s_.plugins->uninstall(mine.id, finish("Removed"));
+            s_.plugins->uninstall(mine.id, finish("Kaldırıldı"));
             rebuild();
         }, 60);
-        remove.accessible_label = "Remove plugin";
+        remove.accessible_label = "Eklentiyi kaldır";
         remove.name = "plugin.remove." + sp.internal_name;
     }
     if (ui && !focus_suffix.empty()) {
@@ -309,17 +309,17 @@ void RepositoryScreen::open_settings(Ui &ui, const plugins::InstalledPlugin &p) 
                                 WNK_LOGW(kCat, "plugin settings: unsupported (needs an Android Activity/fragment)");
                             }
                             if (*none) {
-                                if (u) u->toast("This plugin has no settings.");
+                                if (u) u->toast("Bu eklentinin ayarı yok.");
                                 return;
                             }
                             if (!ok && u) u->toast(plugins::settings_failure_message(error), 5000);
-                            else if (!*opened && u) u->toast("This plugin has no settings.");
+                            else if (!*opened && u) u->toast("Bu eklentinin ayarı yok.");
                             if (*opened) {
                                 s_.plugins->reload(id);
                                 s_.plugin_data->save(s_.ctx->pool());
                             }
                         }));
-    ui.toast("Opening settings…", 1200);
+    ui.toast("Ayarlar açılıyor…", 1200);
 }
 
 }  // namespace csweb::ui

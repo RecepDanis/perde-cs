@@ -21,7 +21,7 @@ constexpr float kKnob = 24;    // CloudStream's scrubber_enabled_size
 SeekBar::SeekBar(SeekFn on_seek, ScrubFn on_scrub) : on_seek_(std::move(on_seek)), on_scrub_(std::move(on_scrub)) {
     set_focusable(true);
     set_focus_ring(false);
-    accessible_label = "Seek bar";
+    accessible_label = "İlerleme çubuğu";
 }
 
 SeekBar &SeekBar::set_times(int64_t position_us, int64_t duration_us) {

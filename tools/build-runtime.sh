@@ -27,7 +27,7 @@ done
 INPUTS="${1:-$HOME/.cache/csweb-runtime-inputs}"
 # Where the app links its runtime before starting ART (runtime_launcher.cpp): /tmp/<app id>/rt.
 case $ARCH in
-    aarch64) STABLE=/tmp/org.csweb.tv/rt ;;
+    aarch64) STABLE=/tmp/com.turksinema.cs/rt ;;
     armv7) STABLE=/tmp/org.csweb.tv.legacy/rt ;;  # the legacy package's app id (apps/csweb-tv, CSWEB_LEGACY)
     *) echo "build-runtime: unsupported arch $ARCH (aarch64 or armv7)" >&2; exit 2 ;;
 esac

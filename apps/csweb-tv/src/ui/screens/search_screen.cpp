@@ -25,7 +25,7 @@ const wnk::Size kCell{theme::kPosterW, theme::kPosterH + 56};
 bool blank(const std::string &s) { return s.find_first_not_of(" \t\r\n") == std::string::npos; }
 }  // namespace
 
-SearchScreen::SearchScreen(app::Services &s) : Screen("Search"), s_(s) {
+SearchScreen::SearchScreen(app::Services &s) : Screen("Ara"), s_(s) {
     name = "search";
     auto &scroll = add<ScrollView>();
     scroll.margin = 160;
@@ -35,7 +35,7 @@ SearchScreen::SearchScreen(app::Services &s) : Screen("Search"), s_(s) {
 
     // The search bar across the screen (issue #26: it felt small in a side column).
     auto &bar = content.add<wnk::ui::Row>(18);
-    field_ = &bar.add<TextField>("Search movies, shows, anime…");
+    field_ = &bar.add<TextField>("Film, dizi, anime ara…");
     field_->name = "search.field";
     field_->set_max_length(120);
     field_->set_width(Dim::fixed(1180));
@@ -44,7 +44,7 @@ SearchScreen::SearchScreen(app::Services &s) : Screen("Search"), s_(s) {
     field_->set_on_submit([this](Ui &ui, const std::string &q) { search(ui, q); });
     // Issue #22: closing LG's keyboard with Back keeps the text without searching, so the search
     // must also be reachable without the keyboard's Enter.
-    auto &go = bar.add<PillButton>("Search", "search", PillButton::Style::Primary,
+    auto &go = bar.add<PillButton>("Ara", "search", PillButton::Style::Primary,
                                    [this](Ui &ui) { search(ui, field_->text()); }, 76);
     go.name = "search.go";
     status_ = &content.add<Label>("");
@@ -63,9 +63,9 @@ SearchScreen::SearchScreen(app::Services &s) : Screen("Search"), s_(s) {
     // Suggestions while typing (SearchSuggestionAdapter): select one to search it, Edit to put it in
     // the box, and a footer button to clear them.
     suggest_box_ = &content.add<Column>(12);
-    suggest_box_->add<Label>("Suggestions", TextRole::Small).set_muted(true);
+    suggest_box_->add<Label>("Öneriler", TextRole::Small).set_muted(true);
     suggestions_ = &suggest_box_->add<Column>(10);
-    auto &clear_suggest = suggest_box_->add<PillButton>("Clear suggestions", "trash", PillButton::Style::Glass,
+    auto &clear_suggest = suggest_box_->add<PillButton>("Önerileri temizle", "trash", PillButton::Style::Glass,
                                                         [this](Ui &ui) {
                                                             clear_suggestions();
                                                             ui.focus(field_);
@@ -76,8 +76,8 @@ SearchScreen::SearchScreen(app::Services &s) : Screen("Search"), s_(s) {
     // Recent searches while the box is empty (SearchFragment: history only for a blank query).
     history_box_ = &content.add<Column>(12);
     auto &head = history_box_->add<wnk::ui::Row>(14);
-    head.add<Label>("Recent searches", TextRole::Small).set_muted(true);
-    auto &clear = head.add<PillButton>("Clear", "trash", PillButton::Style::Glass,
+    head.add<Label>("Son aramalar", TextRole::Small).set_muted(true);
+    auto &clear = head.add<PillButton>("Temizle", "trash", PillButton::Style::Glass,
                                        [this](Ui &ui) { clear_history(ui); }, 48);
     clear.name = "search.history.clear";
     history_ = &history_box_->add<wnk::ui::Row>(12);
@@ -85,7 +85,7 @@ SearchScreen::SearchScreen(app::Services &s) : Screen("Search"), s_(s) {
 
     results_ = &content.add<Column>(22);
     results_->set_width(Dim::fill());
-    hint_ = &results_->add<Label>("Results from every installed source appear here, grouped by source.");
+    hint_ = &results_->add<Label>("Kurulu tüm kaynakların sonuçları burada, kaynağa göre gruplanmış görünür.");
     hint_->set_muted(true).set_max_lines(2);
 
     add<TopBar>(*s_.router, app::Router::Tab::Search).follow(&scroll);
@@ -199,14 +199,14 @@ void SearchScreen::show_suggestions(const std::vector<std::string> &titles) {
         pick.name = "search.suggestion." + std::to_string(i);
         // One column of suggestions with Edit beside it: Down from the chips lands on a suggestion.
         pick.set_width(Dim::fixed(900));
-        auto &fill = row.add<PillButton>("Edit", "", PillButton::Style::Glass, [this, title](Ui &ui) {
+        auto &fill = row.add<PillButton>("Düzenle", "", PillButton::Style::Glass, [this, title](Ui &ui) {
             // SEARCH_SUGGESTION_FILL: into the box without searching, to type on.
             field_->set_text(title);
             ui.focus(field_);
             suggest_text_ = title;
             suggest_due_ms_ = ui.now_ms() + search::kSuggestDebounceMs;
         }, 56);
-        fill.accessible_label = "Put " + title + " in the search box";
+        fill.accessible_label = "Arama kutusuna koy: " + title + "";
         fill.name = "search.suggestion.fill." + std::to_string(i);
     }
     suggest_box_->set_visible(!titles.empty());
@@ -244,7 +244,7 @@ void SearchScreen::clear_history(Ui &ui) {
     s_.settings->set(kHistoryKey, "[]");
     show_history();
     ui.focus(field_);  // the button just went away with the row
-    ui.toast("Search history cleared.");
+    ui.toast("Arama geçmişi temizlendi.");
 }
 
 // ---- search ------------------------------------------------------------------------------------
@@ -262,12 +262,12 @@ void SearchScreen::update_status() {
     if (!running_.empty()) {
         std::string names;
         for (auto &kv : running_) names += (names.empty() ? "" : ", ") + kv.second;
-        text = "Searching " + std::to_string(running_.size()) + " of " + std::to_string(asked_) + " sources: " + names;
+        text = "Aranıyor: " + std::to_string(running_.size()) + " / " + std::to_string(asked_) + " kaynak: " + names;
     } else if (results == 0) {
-        text = "Nothing found for “" + query_ + "”.";
+        text = "“" + query_ + "” için sonuç bulunamadı.";
     } else {
-        text = std::to_string(results) + " results from " + std::to_string(groups_.size()) + " of " +
-               std::to_string(asked_) + (asked_ == 1 ? " source." : " sources.");
+        text = std::to_string(results) + " sonuç, " + std::to_string(groups_.size()) + " / " +
+               std::to_string(asked_) + (asked_ == 1 ? " kaynaktan." : " kaynaktan.");
     }
     if (!failed_.empty()) {
         // One reason for all (the runtime is down) reads better than the same reason per source.
@@ -275,13 +275,13 @@ void SearchScreen::update_status() {
         for (auto &f : failed_) same = same && f.second == failed_.front().second;
         std::string names;
         for (auto &f : failed_) names += (names.empty() ? "" : ", ") + f.first;
-        text += "  ·  No answer from " + names;
+        text += "  ·  Cevap vermeyen: " + names;
         if (same && !failed_.front().second.empty()) text += " (" + failed_.front().second + ")";
     }
     // Issue #22: a search that only asked some sources must say so, or it looks like it found nothing.
     if (skipped_ > 0) {
-        text += "  ·  " + std::to_string(skipped_) + (skipped_ == 1 ? " source" : " sources") +
-                " skipped by the type and language filters";
+        text += "  ·  " + std::to_string(skipped_) + (skipped_ == 1 ? " kaynak" : " kaynak") +
+                " tür ve dil filtresiyle atlandı";
     }
     status_->set_text(text);
 }
@@ -343,7 +343,7 @@ void SearchScreen::search(Ui &, const std::string &raw) {
                     auto g = std::make_unique<Group>();
                     g->provider = provider;
                     g->items = std::move(*items);
-                    g->title = &results_->add<Label>(provider + "   " + std::to_string(g->items.size()) + " results");
+                    g->title = &results_->add<Label>(provider + "   " + std::to_string(g->items.size()) + " sonuç");
                     g->title->set_bold(true).set_font_size(theme::kHeadline);
                     g->rail = &results_->add<CollectionView>(Axis::Horizontal, 1, kCell, 24);
                     g->rail->set_width(Dim::fill()).set_height(Dim::fixed(kCell.h + 40));
@@ -371,12 +371,12 @@ void SearchScreen::search(Ui &, const std::string &raw) {
     }
     if (s_.plugins->providers().empty()) {
         status_->set_visible(true);
-        status_->set_text("No sources are loaded. Install plugins in Settings › Extensions.");
+        status_->set_text("Yüklü kaynak yok. Ayarlar › Eklentiler'den eklenti kur.");
         return;
     }
     if (active.empty()) {
         status_->set_visible(true);
-        status_->set_text("No source matches the provider languages and media types chosen in Settings.");
+        status_->set_text("Ayarlar'da seçilen dil ve türlere uyan kaynak yok.");
         return;
     }
     update_status();

@@ -195,9 +195,9 @@ int link_priority(const runtime::Link &link, const LinkPreferences &prefs) {
 
 std::string unsupported_reason(const runtime::Link &link) {
     if (is_torrent(link)) return {};  // through the torrent server (torrent/torrent_service)
-    if (!starts_with_ci(link.url, "http://") && !starts_with_ci(link.url, "https://")) return "not a web address";
+    if (!starts_with_ci(link.url, "http://") && !starts_with_ci(link.url, "https://")) return "web adresi değil";
     if (link.drm && !link.drm->clearkey()) return std::string(runtime::drm_name(link.drm->uuid)) + " DRM";
-    if (link.drm && (link.drm->kid.empty() || link.drm->key.empty()) && link.drm->license_url.empty()) return "ClearKey without a key";
+    if (link.drm && (link.drm->kid.empty() || link.drm->key.empty()) && link.drm->license_url.empty()) return "anahtarsız ClearKey";
     return {};
 }
 

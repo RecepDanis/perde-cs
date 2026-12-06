@@ -60,7 +60,7 @@ void PluginDialogHost::handle(Ui &ui, const json &e) {
 void PluginDialogHost::show_link(Ui &ui, const std::string &url) {
     if (url.rfind("https://", 0) != 0 && url.rfind("http://", 0) != 0) return;
     WNK_LOGI("csweb", "plugin asked to open a web page (shown to the viewer)");
-    ui.toast("Open this on your phone or computer: " + url, 8000);
+    ui.toast("Bunu telefonunda ya da bilgisayarında aç: " + url, 8000);
 }
 
 void PluginDialogHost::close_current(Ui &ui) {
@@ -206,7 +206,7 @@ void PluginDialogHost::build(View &parent, const json &v, int dialog) {
         f.set_password(password);
         f.set_width(Dim::fixed(760));
         if (!password) f.set_text(text_of(v, "value"));
-        else if (bool_of(v, "hasValue", false)) f.set_placeholder("(unchanged)");
+        else if (bool_of(v, "hasValue", false)) f.set_placeholder("(değişmedi)");
         f.set_enabled(enabled);
         f.name = view_name(key);
         auto touched = std::make_shared<bool>(false);

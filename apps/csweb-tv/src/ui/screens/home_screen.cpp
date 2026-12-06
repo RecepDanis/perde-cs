@@ -35,7 +35,7 @@ constexpr float kBannerH = 760;   // the featured banner, under the top bar
 constexpr float kTopClear = 200;  // the top bar's height plus a gap, when there is no banner
 }  // namespace
 
-HomeScreen::HomeScreen(app::Services &s) : Screen("Home"), s_(s) {
+HomeScreen::HomeScreen(app::Services &s) : Screen("Ana Sayfa"), s_(s) {
     name = "home";
     auto &scroll = add<ScrollView>();
     scroll.margin = 160;
@@ -70,18 +70,18 @@ HomeScreen::HomeScreen(app::Services &s) : Screen("Home"), s_(s) {
     hero_plot_->set_color(theme::kTextSecondary).set_font_size(theme::kLabel).set_max_lines(3);
     auto &buttons = hero_->add<wnk::ui::Row>(18);
     buttons.set_padding({0, 14, 0, 0});
-    hero_play_ = &buttons.add<PillButton>("Details", "play", PillButton::Style::Primary, [this](Ui &ui) {
+    hero_play_ = &buttons.add<PillButton>("Detaylar", "play", PillButton::Style::Primary, [this](Ui &ui) {
         if (!hero_item_.url.empty()) s_.router->open_details(ui, provider_, hero_item_);
     }, 72);
     hero_play_->name = "home.hero.open";
     hero_info_ = &buttons.add<PillButton>("", "refresh", PillButton::Style::Glass, [this](Ui &) { pick_hero(); }, 72);
-    hero_info_->accessible_label = "Another pick";
+    hero_info_->accessible_label = "Başka bir öneri";
     hero_info_->set_frosted(true);
 
     state_ = &content_->add<Column>(24);
-    state_text_ = &state_->add<Label>("Loading plugins…", TextRole::Title);
+    state_text_ = &state_->add<Label>("Eklentiler yükleniyor…", TextRole::Title);
     state_text_->set_max_lines(3);
-    state_button_ = &state_->add<PillButton>("Open extensions", "extensions", PillButton::Style::Primary, [this](Ui &ui) {
+    state_button_ = &state_->add<PillButton>("Eklentileri aç", "extensions", PillButton::Style::Primary, [this](Ui &ui) {
         if (state_action_ == StateAction::Extensions) s_.router->open_extensions(ui);
         else open_provider_picker(ui);
     });
@@ -89,8 +89,8 @@ HomeScreen::HomeScreen(app::Services &s) : Screen("Home"), s_(s) {
     state_button_->set_visible(false);
 
     resume_title_ = &content_->add<wnk::ui::Row>(20);
-    resume_title_->add<Label>("Continue watching").set_bold(true).set_font_size(theme::kHeadline);
-    auto &clear_resume = resume_title_->add<PillButton>("Clear history", "trash", PillButton::Style::Glass,
+    resume_title_->add<Label>("İzlemeye devam et").set_bold(true).set_font_size(theme::kHeadline);
+    auto &clear_resume = resume_title_->add<PillButton>("Geçmişi temizle", "trash", PillButton::Style::Glass,
                                                         [this](Ui &ui) {
         // The row goes away with its button: keep focus near it, not on the profile button.
         confirm_clear_watch_history(ui, s_, [this](Ui &u) {
@@ -138,7 +138,7 @@ HomeScreen::HomeScreen(app::Services &s) : Screen("Home"), s_(s) {
 
     top_ = &add<TopBar>(*s_.router, app::Router::Tab::Home);
     top_->follow(&scroll);
-    provider_button_ = &top_->right().add<PillButton>("Source", "chevron-down", PillButton::Style::Glass,
+    provider_button_ = &top_->right().add<PillButton>("Kaynak", "chevron-down", PillButton::Style::Glass,
                                                      [this](Ui &ui) { open_provider_picker(ui); }, 60);
     provider_button_->name = "home.provider";
     provider_button_->set_frosted(true);
@@ -184,7 +184,7 @@ void HomeScreen::update_because() {
                             because_provider_ = show.provider;
                             const bool any = !because_items_.empty();
                             WNK_LOGI(kCat, "home: %zu recommendations after %s", because_items_.size(), show.name.c_str());
-                            because_title_->set_text("Because you watched " + show.name);
+                            because_title_->set_text("İzlediğin için: " + show.name);
                             because_title_->set_visible(any);
                             because_rail_->set_visible(any);
                             because_rail_->set_items(because_items_.size(), [this](Ui &, size_t i) {
@@ -242,26 +242,26 @@ void HomeScreen::set_state_text(const std::string &text, StateAction action) {
     state_text_->set_text(text);
     state_action_ = action;
     state_button_->set_visible(action != StateAction::None);
-    state_button_->set_text(action == StateAction::Extensions ? "Open extensions" : "Choose a source");
+    state_button_->set_text(action == StateAction::Extensions ? "Eklentileri aç" : "Kaynak seç");
     state_button_->set_icon(action == StateAction::Extensions ? "extensions" : "chevron-down");
 }
 
 void HomeScreen::refresh(Ui &ui) {
     update_because();  // the runtime or the show's plugin may have become ready
     if (s_.runtime->state() == runtime::RuntimeClient::State::Failed) {
-        set_state_text("The plugin runtime could not start: " + s_.runtime->last_error(), StateAction::None);
-        provider_button_->set_text("Source");
+        set_state_text("Eklenti motoru başlatılamadı: " + s_.runtime->last_error(), StateAction::None);
+        provider_button_->set_text("Kaynak");
         return;
     }
     if (s_.plugins->installed().empty() && !s_.plugins->loading()) {
-        set_state_text("No extensions installed yet. Add a repository, then install the plugins you want.",
+        set_state_text("Henüz eklenti kurulu değil. Bir depo ekle, sonra istediğin eklentileri kur.",
                        StateAction::Extensions);
-        provider_button_->set_text("Source");
+        provider_button_->set_text("Kaynak");
         return;
     }
     const std::string want = chosen_provider();
     if (want.empty() && s_.plugins->loading()) {
-        set_state_text("Loading plugins…", StateAction::None);  // the stored provider may still load
+        set_state_text("Eklentiler yükleniyor…", StateAction::None);  // the stored provider may still load
         return;
     }
     if (want == provider_ && (!rows_.empty() || !requests_.empty() || !pending_.empty())) return;
@@ -277,17 +277,17 @@ void HomeScreen::load(Ui &ui, const std::string &provider) {
     set_banner(false);
     backdrop_->set_url({});
     provider_ = provider;
-    provider_button_->set_text(provider.empty() ? "Source: none" : provider);
+    provider_button_->set_text(provider.empty() ? "Kaynak: yok" : provider);
     if (provider.empty()) {
-        set_state_text("Choose the source shown here, or use Search.", StateAction::ChooseSource);
+        set_state_text("Burada gösterilecek kaynağı seç ya da Ara'yı kullan.", StateAction::ChooseSource);
         return;
     }
     const runtime::Provider *p = s_.plugins->provider(provider);
     if (!p || !p->has_main_page || p->main_page.empty()) {
-        set_state_text(provider + " has no home page. Choose another source, or use Search.", StateAction::ChooseSource);
+        set_state_text(provider + " kaynağının ana sayfası yok. Başka kaynak seç ya da Ara'yı kullan.", StateAction::ChooseSource);
         return;
     }
-    set_state_text("Loading " + provider + "…", StateAction::None);
+    set_state_text("Yükleniyor: " + provider + "…", StateAction::None);
     WNK_LOGI(kCat, "home: %s, %zu sections%s", provider.c_str(), p->main_page.size(), p->sequential_main_page ? " (sequential)" : "");
     const double now = ui.now_ms();
     requested_ms_ = now;
@@ -403,7 +403,7 @@ void HomeScreen::request_section(Ui &, int index) {
             }
             if (items > 0 && !hero_set_) pick_hero();
             if (requests_.empty() && pending_.empty()) {
-                set_state_text(rows_.empty() ? provider_ + " returned nothing. Try again later or choose another source." : "",
+                set_state_text(rows_.empty() ? provider_ + " boş döndü. Sonra tekrar dene ya da başka kaynak seç." : "",
                                rows_.empty() ? StateAction::ChooseSource : StateAction::None);
             } else if (!rows_.empty()) {
                 set_state_text("", StateAction::None);
@@ -452,7 +452,7 @@ void HomeScreen::set_banner(bool shown) {
 
 void HomeScreen::show_hero(const runtime::Details &d) {
     set_banner(true);
-    hero_kicker_->set_text("FEATURED · " + provider_);
+    hero_kicker_->set_text("ÖNE ÇIKAN · " + provider_);
     hero_title_->set_text(d.name);
     std::string meta;
     auto add = [&meta](const std::string &s) {
@@ -462,7 +462,7 @@ void HomeScreen::show_hero(const runtime::Details &d) {
     };
     add(d.type);
     if (d.year > 0) add(std::to_string(d.year));
-    if (d.duration > 0) add(std::to_string(d.duration) + " min");
+    if (d.duration > 0) add(std::to_string(d.duration) + " dk");
     if (!d.score.empty() && d.score != "null") add("★ " + d.score);
     if (!d.content_rating.empty() && d.content_rating != "null") add(d.content_rating);
     hero_meta_->set_text(meta);
@@ -479,13 +479,13 @@ void HomeScreen::open_provider_picker(Ui &ui) {
     static constexpr int kColumns = 3;
     static constexpr float kContent = GlassDialog::content_width(kPanel);
     static constexpr float kTileWidth = (kContent - kGap * (kColumns - 1)) / kColumns;
-    auto dialog = std::make_unique<GlassDialog>("Choose a source", "The home page shows one source at a time.");
+    auto dialog = std::make_unique<GlassDialog>("Kaynak seç", "Ana sayfa bir seferde tek kaynak gösterir.");
     GlassDialog *dlg = dialog.get();
     dlg->set_panel_width(kPanel);
     const auto valid = settings::preferred_providers(s_.plugins->providers(), settings::read_filters(*s_.settings), true);
     auto fill = std::make_shared<std::function<void(const std::set<std::string> &)>>();
 
-    dlg->body().add<Label>("Types", TextRole::Small).set_color(theme::kTextSecondary);
+    dlg->body().add<Label>("Türler", TextRole::Small).set_color(theme::kTextSecondary);
     // A wrapping row of chips at their own widths (up to ten, CloudStream's tvtypes_chips).
     auto &chips = dlg->body().add<TypeChips>(0, [this, fill](Ui &, const std::set<std::string> &types) {
         settings::put_set(*s_.settings, settings::kHomeTypes, types);
@@ -493,7 +493,7 @@ void HomeScreen::open_provider_picker(Ui &ui) {
     });
     chips.set_width(Dim::fixed(kContent));
 
-    auto &heading = dlg->body().add<Label>("Sources", TextRole::Small);
+    auto &heading = dlg->body().add<Label>("Kaynaklar", TextRole::Small);
     heading.set_color(theme::kTextSecondary);
     heading.set_padding({0, 14, 0, 0});  // apart from the chips: a new part of the dialog
     auto &scroll = dlg->body().add<ScrollView>();
@@ -519,18 +519,18 @@ void HomeScreen::open_provider_picker(Ui &ui) {
             if (chosen) *current = &b;
             return &b;
         };
-        tile("None", "", kNoneProvider, provider_.empty());
-        tile("Random", "refresh", kRandomProvider, false);
+        tile("Hiçbiri", "", kNoneProvider, provider_.empty());
+        tile("Rastgele", "refresh", kRandomProvider, false);
         // Then the providers by lower-case name (pinned providers are not built).
         const auto providers = settings::home_providers(valid, types);
         for (const auto &p : providers) tile(p.name, "", p.name, p.name == provider_)->name = "provider." + p.name;
-        heading.set_text(providers.empty() ? "Sources · none for these types"
-                                           : "Sources · " + std::to_string(providers.size()));
+        heading.set_text(providers.empty() ? "Kaynaklar · bu türlerde yok"
+                                           : "Kaynaklar · " + std::to_string(providers.size()));
     };
     const auto types = settings::get_set(*s_.settings, settings::kHomeTypes, settings::default_chip_types());
     chips.set(valid, types);
     (*fill)(types);
-    dlg->add_button("Close");
+    dlg->add_button("Kapat");
     ui.show_dialog(std::move(dialog));
     if (*current != nullptr) ui.focus(*current);
 }

@@ -27,7 +27,7 @@ class WebOsLabel : public View {
 };
 }  // namespace
 
-SplashScreen::SplashScreen(std::function<void(Ui &)> done) : Screen("CloudStream"), done_(std::move(done)) {
+SplashScreen::SplashScreen(std::function<void(Ui &)> done) : Screen("Perde CS"), done_(std::move(done)) {
     name = "splash";
     set_background(theme::kBackground);
     auto &col = add<Column>(30);
@@ -37,7 +37,7 @@ SplashScreen::SplashScreen(std::function<void(Ui &)> done) : Screen("CloudStream
     logo.set_fit(ImageFit::Contain);
     logo.set_size(360, 171);  // the cloud is 512 x 243
     logo.set_align(Align::Center, Align::Start);
-    auto &title = col.add<Label>("CloudStream", TextRole::Title);
+    auto &title = col.add<Label>("Perde CS", TextRole::Title);
     title.set_font_size(theme::kTitle).set_bold(true);
     title.set_align(Align::Center, Align::Start);
     col.add<WebOsLabel>().set_align(Align::Center, Align::Start);

@@ -90,11 +90,11 @@ const char *country_name(const std::string &code) {
 
 std::string rule_label(const settings::ProxyRule &r) {
     switch (r.type) {
-        case settings::ProxyRule::Type::Free: return std::string("Free proxy · ") + country_name(r.country);
-        case settings::ProxyRule::Type::Personal: return "My proxy · " + net::proxy_label(r.url);
+        case settings::ProxyRule::Type::Free: return std::string("Ücretsiz proxy · ") + country_name(r.country);
+        case settings::ProxyRule::Type::Personal: return "Kendi proxy'm · " + net::proxy_label(r.url);
         case settings::ProxyRule::Type::Off: break;
     }
-    return "Direct";
+    return "Doğrudan";
 }
 
 // user:password for a proxy URL, each part percent-encoded (':' and '@' are separators there).
@@ -118,32 +118,32 @@ std::string url_login(const std::string &user, const std::string &password) {
 }
 }  // namespace
 
-SettingsScreen::SettingsScreen(app::Services &s) : Screen("Settings"), s_(s) {
+SettingsScreen::SettingsScreen(app::Services &s) : Screen("Ayarlar"), s_(s) {
     name = "settings";
-    auto &col = tab_page(*this, s_, app::Router::Tab::Settings, "Settings");
+    auto &col = tab_page(*this, s_, app::Router::Tab::Settings, "Ayarlar");
     auto &list = col.add<Column>(12);
     list.set_width(Dim::fixed(1200));
     auto *st = s_.settings;
 
-    first_ = &list.add<ValueRow>("Extensions", "Repositories and plugins", [this](Ui &ui) { s_.router->open_extensions(ui); });
+    first_ = &list.add<ValueRow>("Eklentiler", "Depolar ve eklentiler", [this](Ui &ui) { s_.router->open_extensions(ui); });
     first_->name = "settings.extensions";
 
-    section(list, "Profiles");
-    profiles_ = &list.add<ValueRow>("Profiles", "", [this](Ui &ui) { s_.router->open_profiles(ui); });
+    section(list, "Profiller");
+    profiles_ = &list.add<ValueRow>("Profiller", "", [this](Ui &ui) { s_.router->open_profiles(ui); });
     profiles_->name = "settings.profiles";
-    list.add<Toggle>("Choose a profile at start", !st->get_bool(settings::kSkipProfileSelect, false), [st](Ui &, bool on) {
+    list.add<Toggle>("Açılışta profil seç", !st->get_bool(settings::kSkipProfileSelect, false), [st](Ui &, bool on) {
         st->set(settings::kSkipProfileSelect, !on);
-    }).set_description("With more than one profile; a profile with a PIN always asks").name = "settings.profile_start";
+    }).set_description("Birden çok profil varsa; PIN'li profil her zaman sorar").name = "settings.profile_start";
 
-    section(list, "Providers");
-    langs_ = &list.add<ValueRow>("Provider languages", "", [this](Ui &ui) { choose_languages(ui); });
+    section(list, "Kaynaklar");
+    langs_ = &list.add<ValueRow>("Kaynak dilleri", "", [this](Ui &ui) { choose_languages(ui); });
     langs_->name = "settings.langs";
-    media_ = &list.add<ValueRow>("Preferred media", "", [this](Ui &ui) { choose_media(ui); });
-    media_->set_description("Which sources Home and Search use");
+    media_ = &list.add<ValueRow>("Tercih edilen içerik", "", [this](Ui &ui) { choose_media(ui); });
+    media_->set_description("Ana Sayfa ve Ara'nın kullandığı kaynaklar");
     media_->name = "settings.media";
-    list.add<ValueRow>("Test extensions", "", [this](Ui &ui) { s_.router->open_provider_tests(ui); }).name = "settings.tests";
+    list.add<ValueRow>("Eklentileri test et", "", [this](Ui &ui) { s_.router->open_provider_tests(ui); }).name = "settings.tests";
 
-    section(list, "Network");
+    section(list, "Ağ");
     {
         // SettingsGeneral: "DNS over HTTPS — Useful for bypassing ISP blocks"; applied at once (initClient).
         std::vector<std::string> names;
@@ -154,19 +154,19 @@ SettingsScreen::SettingsScreen(app::Services &s) : Screen("Settings"), s_(s) {
                                        st->set(settings::kDns, v);
                                        runtime::send_dns(*s_.runtime, v);
                                    });
-        c.set_description("Useful for bypassing ISP blocks. Applies to plugins' requests");
+        c.set_description("İnternet sağlayıcısı engellerini aşmaya yarar. Eklentilerin isteklerine uygulanır");
         c.name = "settings.dns";
     }
 
     // Not in CloudStream: videos some services send only to viewers in their country (JioTV: HTTP 451
     // elsewhere) go through a proxy there, per provider: a free public one or the user's own.
-    proxies_ = &list.add<ValueRow>("Proxies", "", [this](Ui &ui) { open_proxies(ui); });
-    proxies_->set_description("Per provider: send its videos through a free proxy in a chosen country, or your own "
-                              "proxy server. Free proxies are slow and change often, and their operators can see "
-                              "which sites you reach");
+    proxies_ = &list.add<ValueRow>("Proxy'ler", "", [this](Ui &ui) { open_proxies(ui); });
+    proxies_->set_description("Kaynak başına: videolarını seçilen ülkedeki ücretsiz bir proxy'den ya da kendi "
+                              "proxy sunucundan geçir. Ücretsiz proxy'ler yavaştır, sık değişir ve işletenleri "
+                              "hangi sitelere girdiğini görebilir");
     proxies_->name = "settings.proxies";
 
-    section(list, "Player");
+    section(list, "Oynatıcı");
     {
         std::vector<std::string> names;
         int sel = 0;
@@ -176,39 +176,39 @@ SettingsScreen::SettingsScreen(app::Services &s) : Screen("Settings"), s_(s) {
             names.push_back(runtime::quality_label(q));
             if (q == cur) sel = static_cast<int>(i);
         }
-        auto &c = list.add<Choice>("Preferred quality", names, sel, [st](Ui &, int i) {
+        auto &c = list.add<Choice>("Tercih edilen kalite", names, sel, [st](Ui &, int i) {
             st->set(settings::kQualityPref, settings::quality_choices()[static_cast<size_t>(i)]);
         });
-        c.set_description("Highest resolution picked from adaptive streams");
+        c.set_description("Uyarlanabilir yayınlarda seçilecek en yüksek çözünürlük");
         c.name = "settings.quality";
     }
-    list.add<Toggle>("Prefer Dolby Vision", settings::prefer_dolby_vision(*st), [st](Ui &, bool on) {
+    list.add<Toggle>("Dolby Vision'ı tercih et", settings::prefer_dolby_vision(*st), [st](Ui &, bool on) {
         st->set(settings::kPreferDolbyVision, on);
     }).set_description(s_.device.dolby_vision == true
-                           ? "Prioritize Dolby Vision streams (supported by this TV)"
+                           ? "Dolby Vision yayınlarını öne al (bu TV destekliyor)"
                            : (s_.device.dolby_vision == false
-                                  ? "Prioritize Dolby Vision streams (not supported by this TV display)"
-                                  : "Prioritize Dolby Vision streams when available"))
+                                  ? "Dolby Vision yayınlarını öne al (bu TV ekranı desteklemiyor)"
+                                  : "Varsa Dolby Vision yayınlarını öne al"))
       .name = "settings.dolby_vision";
-    list.add<Toggle>("Prefer Dolby Atmos", settings::prefer_dolby_atmos(*st), [st](Ui &, bool on) {
+    list.add<Toggle>("Dolby Atmos'u tercih et", settings::prefer_dolby_atmos(*st), [st](Ui &, bool on) {
         st->set(settings::kPreferDolbyAtmos, on);
     }).set_description(s_.device.dolby_atmos == true
-                           ? "Enable immersive audio pass-through (supported by this TV)"
+                           ? "Sürükleyici sesi doğrudan aktar (bu TV destekliyor)"
                            : (s_.device.dolby_atmos == false
-                                  ? "Enable immersive audio pass-through (not supported by this TV)"
-                                  : "Enable immersive audio pass-through when available"))
+                                  ? "Sürükleyici sesi doğrudan aktar (bu TV desteklemiyor)"
+                                  : "Varsa sürükleyici sesi doğrudan aktar"))
       .name = "settings.dolby_atmos";
-    list.add<Toggle>("Autoplay next episode", st->get_bool(settings::kAutoplayNext, true), [st](Ui &, bool on) {
+    list.add<Toggle>("Sonraki bölümü otomatik oynat", st->get_bool(settings::kAutoplayNext, true), [st](Ui &, bool on) {
         st->set(settings::kAutoplayNext, on);
     }).name = "settings.autoplay";
-    list.add<Choice>("Seek time with controls shown", seek_options(), seek_index(st->get_int(settings::kSeekOn, 10)),
+    list.add<Choice>("Kontroller açıkken atlama süresi", seek_options(), seek_index(st->get_int(settings::kSeekOn, 10)),
                      [st](Ui &, int i) { st->set(settings::kSeekOn, kSeekValues[i]); })
         .name = "settings.seek_on";
-    list.add<Choice>("Seek time with controls hidden", seek_options(), seek_index(st->get_int(settings::kSeekOff, 10)),
+    list.add<Choice>("Kontroller kapalıyken atlama süresi", seek_options(), seek_index(st->get_int(settings::kSeekOff, 10)),
                      [st](Ui &, int i) { st->set(settings::kSeekOff, kSeekValues[i]); })
         .name = "settings.seek_off";
 
-    section(list, "Subtitles");
+    section(list, "Altyazılar");
     {
         std::vector<std::string> names;
         int sel = 0;
@@ -217,10 +217,10 @@ SettingsScreen::SettingsScreen(app::Services &s) : Screen("Settings"), s_(s) {
             names.push_back(settings::subtitle_languages()[i].name);
             if (settings::subtitle_languages()[i].tag == cur) sel = static_cast<int>(i);
         }
-        auto &c = list.add<Choice>("Auto-select language", names, sel, [st](Ui &, int i) {
+        auto &c = list.add<Choice>("Otomatik seçilecek dil", names, sel, [st](Ui &, int i) {
             st->set(settings::kSubtitleLang, settings::subtitle_languages()[static_cast<size_t>(i)].tag);
         });
-        c.set_description("Subtitles in this language turn on when a video has them");
+        c.set_description("Videoda bu dilde altyazı varsa kendiliğinden açılır");
         c.name = "settings.sub_lang";
         std::vector<std::string> sizes;
         int size_sel = 1;
@@ -228,37 +228,37 @@ SettingsScreen::SettingsScreen(app::Services &s) : Screen("Settings"), s_(s) {
             sizes.push_back(std::to_string(kSubtitleSizes[i]) + " %");
             if (kSubtitleSizes[i] == st->get_int(settings::kSubtitleSize, 100)) size_sel = i;
         }
-        list.add<Choice>("Text size", sizes, size_sel, [st](Ui &, int i) { st->set(settings::kSubtitleSize, kSubtitleSizes[i]); })
+        list.add<Choice>("Yazı boyutu", sizes, size_sel, [st](Ui &, int i) { st->set(settings::kSubtitleSize, kSubtitleSizes[i]); })
             .name = "settings.sub_size";
-        list.add<Toggle>("Dark box behind the text", st->get_bool(settings::kSubtitleBox, false), [st](Ui &, bool on) {
+        list.add<Toggle>("Yazının arkasında koyu kutu", st->get_bool(settings::kSubtitleBox, false), [st](Ui &, bool on) {
             st->set(settings::kSubtitleBox, on);
         }).name = "settings.sub_box";
     }
 
-    section(list, "Layout");
-    list.add<Toggle>("Show cast in details", st->get_bool(settings::kShowCast, true), [st](Ui &, bool on) {
+    section(list, "Görünüm");
+    list.add<Toggle>("Detayda oyuncuları göster", st->get_bool(settings::kShowCast, true), [st](Ui &, bool on) {
         st->set(settings::kShowCast, on);
     }).name = "settings.cast";
 
-    section(list, "Search");
-    list.add<ValueRow>("Clear search history", "", [st](Ui &ui) {
+    section(list, "Arama");
+    list.add<ValueRow>("Arama geçmişini temizle", "", [st](Ui &ui) {
         st->set(settings::kSearchHistory, "[]");
-        ui.toast("Search history cleared.");
+        ui.toast("Arama geçmişi temizlendi.");
     }).name = "settings.clear_history";
     // SettingsUIScreen: "Search Suggestions — Show search suggestions while typing", on by default.
-    list.add<Toggle>("Search suggestions while typing", st->get_bool(settings::kSearchSuggestions, true),
+    list.add<Toggle>("Yazarken arama önerileri", st->get_bool(settings::kSearchSuggestions, true),
                      [st](Ui &, bool on) { st->set(settings::kSearchSuggestions, on); })
         .name = "settings.search_suggestions";
-    list.add<ValueRow>("Clear watch history", "Continue Watching", [this](Ui &ui) {
+    list.add<ValueRow>("İzleme geçmişini temizle", "İzlemeye Devam Et", [this](Ui &ui) {
         confirm_clear_watch_history(ui, s_);
     }).name = "settings.clear_watch_history";
 
-    section(list, "About");
+    section(list, "Hakkında");
     home_ = &list.add<Label>("");
     home_->set_muted(true);
     runtime_ = &list.add<Label>("");
     runtime_->set_muted(true).set_max_lines(3);
-    list.add<Label>(std::string("CSWeb TV ") + CSWEB_VERSION + " · runs CloudStream plugins on this TV").set_muted(true);
+    list.add<Label>(std::string("Perde CS ") + CSWEB_VERSION + " · CloudStream eklentilerini bu TV'de çalıştırır (CSWeb TV tabanlı)").set_muted(true);
     sub_ = s_.plugins_changed.subscribe([this] { refresh(); });
 }
 
@@ -271,49 +271,49 @@ void SettingsScreen::on_show(Ui &ui) {
 
 void SettingsScreen::refresh() {
     const settings::Filters f = settings::read_filters(*s_.settings);
-    if (f.langs.count(settings::kAllLanguages)) langs_->set_value("All languages");
+    if (f.langs.count(settings::kAllLanguages)) langs_->set_value("Tüm diller");
     else langs_->set_value(join(std::vector<std::string>(f.langs.begin(), f.langs.end()), 4));
     std::vector<std::string> media;
     for (const auto &t : settings::tv_types()) {
         if (f.media.count(t)) media.push_back(t);
     }
-    media_->set_value(f.media == settings::default_media() ? "All but NSFW" : media.empty() ? "Any" : join(media, 3));
+    media_->set_value(f.media == settings::default_media() ? "Yetişkin dışında hepsi" : media.empty() ? "Hepsi" : join(media, 3));
 
     {
         const settings::ProxyRules rules = settings::read_proxy_rules(*s_.settings);
-        if (rules.empty()) proxies_->set_value("Off");
+        if (rules.empty()) proxies_->set_value("Kapalı");
         else if (rules.size() == 1) proxies_->set_value(rules.begin()->first + " · " + rule_label(rules.begin()->second));
-        else proxies_->set_value(std::to_string(rules.size()) + " providers");
+        else proxies_->set_value(std::to_string(rules.size()) + " kaynak");
     }
-    profiles_->set_value(s_.profiles.current().name + (s_.profiles.all().size() > 1 ? " · " + std::to_string(s_.profiles.all().size()) + " profiles" : ""));
+    profiles_->set_value(s_.profiles.current().name + (s_.profiles.all().size() > 1 ? " · " + std::to_string(s_.profiles.all().size()) + " profil" : ""));
     const std::string home = s_.settings->get_string(settings::kHomeProvider);
-    home_->set_text("Home source: " + (home.empty() ? std::string("none chosen") : home) + " (change it on Home)");
+    home_->set_text("Ana Sayfa kaynağı: " + (home.empty() ? std::string("seçilmedi") : home) + " (Ana Sayfa'dan değiştir)");
     std::string state;
     switch (s_.runtime->state()) {
-        case runtime::RuntimeClient::State::Stopped: state = "stopped"; break;
-        case runtime::RuntimeClient::State::Starting: state = "starting"; break;
-        case runtime::RuntimeClient::State::Ready: state = "running"; break;
-        case runtime::RuntimeClient::State::Failed: state = "failed: " + s_.runtime->last_error(); break;
+        case runtime::RuntimeClient::State::Stopped: state = "durdu"; break;
+        case runtime::RuntimeClient::State::Starting: state = "başlıyor"; break;
+        case runtime::RuntimeClient::State::Ready: state = "çalışıyor"; break;
+        case runtime::RuntimeClient::State::Failed: state = "başarısız: " + s_.runtime->last_error(); break;
     }
-    runtime_->set_text("Plugin runtime: " + state + " · " + std::to_string(s_.plugins->providers().size()) +
-                       " providers loaded");
+    runtime_->set_text("Eklenti motoru: " + state + " · " + std::to_string(s_.plugins->providers().size()) +
+                       " kaynak yüklü");
 }
 
 void SettingsScreen::choose_languages(Ui &ui) {
-    // SettingsProviders: "All languages" first, then the languages of the loaded providers.
+    // SettingsProviders: "Tüm diller" first, then the languages of the loaded providers.
     std::vector<std::string> tags = {settings::kAllLanguages};
     for (const auto &p : s_.plugins->providers()) {
         if (!p.lang.empty() && std::find(tags.begin(), tags.end(), p.lang) == tags.end()) tags.push_back(p.lang);
     }
     std::sort(tags.begin() + 1, tags.end());
     std::vector<std::string> names;
-    for (const auto &t : tags) names.push_back(t == settings::kAllLanguages ? "All languages" : t);
+    for (const auto &t : tags) names.push_back(t == settings::kAllLanguages ? "Tüm diller" : t);
     const auto cur = settings::read_filters(*s_.settings).langs;
     std::set<size_t> checked;
     for (size_t i = 0; i < tags.size(); i++) {
         if (cur.count(tags[i])) checked.insert(i);
     }
-    show_multi_select(ui, "Provider languages", names, checked, [this, tags](Ui &, const std::set<size_t> &sel) {
+    show_multi_select(ui, "Kaynak dilleri", names, checked, [this, tags](Ui &, const std::set<size_t> &sel) {
         std::set<std::string> out;
         for (size_t i : sel) out.insert(tags[i]);
         settings::put_set(*s_.settings, settings::kProviderLangs, out);
@@ -331,17 +331,17 @@ void SettingsScreen::open_proxies(Ui &ui, const std::string &focus) {
     for (const auto &[name, r] : rules) {
         if (std::find(names.begin(), names.end(), name) == names.end()) names.push_back(name);
     }
-    auto d = std::make_unique<GlassDialog>("Proxies", "Choose a provider to change how its videos are fetched.");
+    auto d = std::make_unique<GlassDialog>("Proxy'ler", "Videolarının nasıl alınacağını değiştirmek için bir kaynak seç.");
     Dialog *dlg = d.get();
     auto &scroll = d->body().add<ScrollView>();
     scroll.set_height(Dim::fixed(names.size() > 7 ? 560.0f : std::max<size_t>(names.size(), 1) * 80.0f));
     scroll.set_width(Dim::fixed(GlassDialog::kContentWidth));
     auto &list = scroll.add<Column>(6);
     View *first = nullptr, *focused = nullptr;
-    if (names.empty()) list.add<Label>("No providers are loaded.");
+    if (names.empty()) list.add<Label>("Yüklü kaynak yok.");
     for (const auto &name : names) {
         const auto it = rules.find(name);
-        auto &row = list.add<ValueRow>(name, it == rules.end() ? "Direct" : rule_label(it->second), [this, dlg, name](Ui &u) {
+        auto &row = list.add<ValueRow>(name, it == rules.end() ? "Doğrudan" : rule_label(it->second), [this, dlg, name](Ui &u) {
             dlg->dismiss(u);
             open_proxy_rule(u, name);
         });
@@ -349,7 +349,7 @@ void SettingsScreen::open_proxies(Ui &ui, const std::string &focus) {
         if (!first) first = &row;
         if (name == focus) focused = &row;
     }
-    d->add_button("Done");
+    d->add_button("Tamam");
     ui.show_dialog(std::move(d));
     if (focused) ui.focus(focused);
     else if (first) ui.focus(first);
@@ -357,39 +357,39 @@ void SettingsScreen::open_proxies(Ui &ui, const std::string &focus) {
 
 void SettingsScreen::open_proxy_rule(Ui &ui, const std::string &provider) {
     const settings::ProxyRule cur = settings::proxy_rule_for(*s_.settings, provider);
-    auto d = std::make_unique<GlassDialog>(provider, "Now: " + rule_label(cur) + ".");
+    auto d = std::make_unique<GlassDialog>(provider, "Şu an: " + rule_label(cur) + ".");
     auto apply = [this, provider](Ui &u, const settings::ProxyRule &r) {
         settings::set_proxy_rule(*s_.settings, provider, r);
         refresh();
         open_proxies(u, provider);
     };
     // Dialog buttons dismiss the dialog before their handler runs.
-    d->add_button("Direct", [apply](Ui &u) { apply(u, settings::ProxyRule{}); }).name = "proxy.direct";
-    d->add_button("Free proxy", [this, provider, cur, apply](Ui &u) {
+    d->add_button("Doğrudan", [apply](Ui &u) { apply(u, settings::ProxyRule{}); }).name = "proxy.direct";
+    d->add_button("Ücretsiz proxy", [this, provider, cur, apply](Ui &u) {
         std::vector<std::string> names;
         size_t sel = 0;
         for (size_t i = 0; i < std::size(kProxyCountries); i++) {
             names.push_back(kProxyCountries[i].name);
             if (cur.country == kProxyCountries[i].code) sel = i;
         }
-        show_single_select(u, provider + ": proxy country", names, sel, [apply](Ui &v, size_t i) {
+        show_single_select(u, provider + ": proxy ülkesi", names, sel, [apply](Ui &v, size_t i) {
             settings::ProxyRule r;
             r.type = settings::ProxyRule::Type::Free;
             r.country = kProxyCountries[i].code;
             apply(v, r);
         });
     }).name = "proxy.free";
-    d->add_button("My proxy", [this, provider, cur](Ui &u) { open_personal_proxy(u, provider, cur); }).name = "proxy.mine";
-    d->add_button("Cancel", [this, provider](Ui &u) { open_proxies(u, provider); });
+    d->add_button("Kendi proxy'm", [this, provider, cur](Ui &u) { open_personal_proxy(u, provider, cur); }).name = "proxy.mine";
+    d->add_button("Vazgeç", [this, provider](Ui &u) { open_proxies(u, provider); });
     ui.show_dialog(std::move(d));
 }
 
 void SettingsScreen::open_personal_proxy(Ui &ui, const std::string &provider, const settings::ProxyRule &cur) {
-    auto d = std::make_unique<GlassDialog>(provider + ": my proxy",
-                                           "The proxy's address with its port, like socks5://1.2.3.4:1080 or "
-                                           "1.2.3.4:8080 (HTTP). Login only if it needs one.");
+    auto d = std::make_unique<GlassDialog>(provider + ": kendi proxy'm",
+                                           "Proxy adresi ve portu, örneğin socks5://1.2.3.4:1080 ya da "
+                                           "1.2.3.4:8080 (HTTP). Kullanıcı adı yalnızca gerekiyorsa.");
     Dialog *dlg = d.get();
-    auto &addr = d->body().add<TextField>("socks5://host:port or host:port");
+    auto &addr = d->body().add<TextField>("socks5://adres:port ya da adres:port");
     addr.set_width(Dim::fixed(800));
     addr.name = "proxy.mine.address";
     if (cur.type == settings::ProxyRule::Type::Personal) {
@@ -398,10 +398,10 @@ void SettingsScreen::open_personal_proxy(Ui &ui, const std::string &provider, co
         std::string scheme = cur.url.substr(0, cur.url.find("://") + 3);
         addr.set_text(scheme + net::proxy_label(cur.url));
     }
-    auto &user = d->body().add<TextField>("Username (optional)");
+    auto &user = d->body().add<TextField>("Kullanıcı adı (isteğe bağlı)");
     user.set_width(Dim::fixed(800));
     user.name = "proxy.mine.user";
-    auto &pass = d->body().add<TextField>("Password (optional)");
+    auto &pass = d->body().add<TextField>("Parola (isteğe bağlı)");
     pass.set_width(Dim::fixed(800));
     pass.set_password(true);
     pass.name = "proxy.mine.password";
@@ -428,7 +428,7 @@ void SettingsScreen::open_personal_proxy(Ui &ui, const std::string &provider, co
         r.url = url;
         settings::set_proxy_rule(*s_.settings, provider, r);
         refresh();
-        u.toast("Saved: " + provider + " uses " + net::proxy_label(url), 2500);
+        u.toast("Kaydedildi: " + provider + " şunu kullanıyor: " + net::proxy_label(url), 2500);
         open_proxies(u, provider);
     };
     addr.set_on_submit([us](Ui &u, const std::string &) { u.focus(us); });
@@ -437,8 +437,8 @@ void SettingsScreen::open_personal_proxy(Ui &ui, const std::string &provider, co
         dlg->dismiss(u);
         save(u);
     });
-    d->add_button("Cancel", [this, provider](Ui &u) { open_proxies(u, provider); });
-    d->add_button("Save", save).name = "proxy.mine.save";
+    d->add_button("Vazgeç", [this, provider](Ui &u) { open_proxies(u, provider); });
+    d->add_button("Kaydet", save).name = "proxy.mine.save";
     ui.show_dialog(std::move(d));
     ui.focus(a);
 }
@@ -450,7 +450,7 @@ void SettingsScreen::choose_media(Ui &ui) {
     for (size_t i = 0; i < settings::tv_types().size(); i++) {
         if (cur.count(settings::tv_types()[i])) checked.insert(i);
     }
-    show_multi_select(ui, "Preferred media", settings::tv_types(), checked, [this](Ui &, const std::set<size_t> &sel) {
+    show_multi_select(ui, "Tercih edilen içerik", settings::tv_types(), checked, [this](Ui &, const std::set<size_t> &sel) {
         std::set<std::string> out;
         for (size_t i : sel) out.insert(std::to_string(i));
         settings::put_set(*s_.settings, settings::kPreferMediaTypes, out);

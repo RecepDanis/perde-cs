@@ -31,7 +31,7 @@
 #define CSWEB_TMP_FALLBACK "/tmp/org.csweb.tv.legacy"
 #else
 #define CSWEB_RUNTIME_SUBDIR "/runtime-aarch64"
-#define CSWEB_TMP_FALLBACK "/tmp/org.csweb.tv"
+#define CSWEB_TMP_FALLBACK "/tmp/com.turksinema.cs"
 #endif
 
 namespace csweb::app {
@@ -248,9 +248,9 @@ void Application::add_repository_from_link(wnk::ui::Ui &ui, const std::string &u
         if (!repo || !nav_) return;
         WNK_LOGI(kCat, "link: repository added");
         const plugins::RepositoryData data = *repo;
-        auto d = std::make_unique<ui::GlassDialog>("Repository added", data.name.empty() ? data.url : data.name);
-        d->add_button("Close");
-        d->add_button("Open repository", [this, data](wnk::ui::Ui &u) {
+        auto d = std::make_unique<ui::GlassDialog>("Depo eklendi", data.name.empty() ? data.url : data.name);
+        d->add_button("Kapat");
+        d->add_button("Depoyu aç", [this, data](wnk::ui::Ui &u) {
             router_->open_extensions(u);
             router_->open_repository(u, data);
         }).name = "link.open";
@@ -262,6 +262,11 @@ void Application::add_repository_from_link(wnk::ui::Ui &ui, const std::string &u
 // overwritten), a search for the plugins to load.
 void Application::run_pending_search(wnk::ui::Ui &ui) {
     if (choosing_profile_) return;
+    if (plugins_->started() && !settings_->get_bool("perde_turksinema_eklendi", false)) {
+        settings_->set("perde_turksinema_eklendi", true);
+        if (plugins_->repositories().empty() && pending_repo_.empty())
+            pending_repo_ = "https://raw.githubusercontent.com/Wiojelt/TurkSinema/main/repo.json";
+    }
     if (!pending_repo_.empty() && plugins_->started()) {
         const std::string url = std::move(pending_repo_);
         pending_repo_.clear();

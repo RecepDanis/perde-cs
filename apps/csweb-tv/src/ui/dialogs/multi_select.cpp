@@ -31,10 +31,10 @@ void show_multi_select(Ui &ui, const std::string &title, const std::vector<std::
         if (first == nullptr) first = &t;
     }
     // Dialog buttons dismiss the dialog before their handler runs.
-    d->add_button("Apply", [state, on_apply](Ui &u) {
+    d->add_button("Uygula", [state, on_apply](Ui &u) {
         if (on_apply) on_apply(u, *state);
     });
-    d->add_button("Cancel");
+    d->add_button("Vazgeç");
     ui.show_dialog(std::move(d));
     if (first != nullptr) ui.focus(first);
 }
@@ -57,7 +57,7 @@ void show_single_select(Ui &ui, const std::string &title, const std::vector<std:
         b.name = "single." + std::to_string(i);
         if (i == selected || current == nullptr) current = &b;
     }
-    d->add_button("Cancel");
+    d->add_button("Vazgeç");
     ui.show_dialog(std::move(d));
     if (current != nullptr) ui.focus(current);
 }

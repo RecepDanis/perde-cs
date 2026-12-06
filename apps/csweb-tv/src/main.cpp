@@ -11,8 +11,8 @@
 #define CSWEB_FALLBACK_APP_ID "org.csweb.tv.legacy"
 #define CSWEB_WINDOW_TITLE "CSWeb TV Legacy"
 #else
-#define CSWEB_FALLBACK_APP_ID "org.csweb.tv"
-#define CSWEB_WINDOW_TITLE "CSWeb TV"
+#define CSWEB_FALLBACK_APP_ID "com.turksinema.cs"
+#define CSWEB_WINDOW_TITLE "Perde CS"
 #endif
 
 int main(int argc, char **argv) {

@@ -19,10 +19,10 @@ bool settings_need_activity(const std::string &error) {
 
 std::string settings_failure_message(const std::string &error) {
     if (settings_need_activity(error)) {
-        return "This plugin's settings are an Android screen, which CSWeb TV cannot show yet. "
-               "The plugin itself still works.";
+        return "Bu eklentinin ayarları bir Android ekranı; Perde CS bunu henüz gösteremiyor. "
+               "Eklentinin kendisi yine de çalışır.";
     }
-    return "Settings: " + (error.empty() ? std::string("the plugin's settings failed") : error);
+    return "Ayarlar: " + (error.empty() ? std::string("eklenti ayarları açılamadı") : error);
 }
 
 }  // namespace csweb::plugins

@@ -59,7 +59,7 @@ void Router::switch_profile(wnk::ui::Ui &ui, int key_index, bool back_home) {
     s_.library->switch_profile(key_index);
     if (back_home) nav_.pop_to_root(ui);
     s_.profile_changed.emit();  // Home loads the profile's source, the top bars show it
-    if (back_home) ui.toast("Switched to " + s_.profiles.current().name);
+    if (back_home) ui.toast("Geçilen profil: " + s_.profiles.current().name);
 }
 
 void Router::open_repository(wnk::ui::Ui &ui, const plugins::RepositoryData &repo) {

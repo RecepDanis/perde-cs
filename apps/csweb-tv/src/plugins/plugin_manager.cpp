@@ -303,19 +303,19 @@ void PluginManager::fetch(const std::string &url, size_t max_bytes, int max_redi
 void PluginManager::add_repository(const std::string &typed, Done done) {
     const RepoInput in = parse_repo_input(typed);
     if (in.kind == RepoInput::Kind::Invalid) {
-        done(false, "Not a repository URL or shortcode");
+        done(false, "Geçerli bir depo adresi ya da kısa kod değil");
         return;
     }
     auto read_repo = [this, done](const std::string &url) {
         for (const auto &r : repos_) {
             if (r.url == url) {
-                done(false, "This repository is already added");
+                done(false, "Bu depo zaten ekli");
                 return;
             }
         }
         fetch(url, kMaxRepoBytes, 5, [this, url, done](wnk::net::HttpResponse res) {
             if (!res.ok()) {
-                done(false, "Could not read the repository (" + net_error(res) + ")");
+                done(false, "Depo okunamadı (" + net_error(res) + ")");
                 return;
             }
             std::string error;
@@ -328,7 +328,7 @@ void PluginManager::add_repository(const std::string &typed, Done done) {
             repos.push_back({repo->name, url, repo->icon_url});
             PluginStore *store = store_.get();
             if (!store) {
-                done(false, "Storage is not available on this TV");
+                done(false, "Bu TV'de depolama kullanılamıyor");
                 return;
             }
             wnk::async::run_then_post<std::string>(
@@ -339,7 +339,7 @@ void PluginManager::add_repository(const std::string &typed, Done done) {
                 },
                 [this, repos, done](std::string e) {
                     if (!e.empty()) {
-                        done(false, "Could not save the repository (" + e + ")");
+                        done(false, "Depo kaydedilemedi (" + e + ")");
                         return;
                     }
                     repos_ = repos;
@@ -356,12 +356,12 @@ void PluginManager::add_repository(const std::string &typed, Done done) {
     fetch(in.url, 64u << 10, 0, [in, read_repo, done](wnk::net::HttpResponse res) {
         const std::string location = accept_shortcode_redirect(in.url, res.header("location"));
         if (location.empty()) {
-            done(false, "Unknown shortcode");
+            done(false, "Bilinmeyen kısa kod");
             return;
         }
         const RepoInput again = parse_repo_input(location);
         if (again.kind != RepoInput::Kind::Url) {
-            done(false, "The shortcode does not lead to a repository");
+            done(false, "Kısa kod bir depoya gitmiyor");
             return;
         }
         read_repo(again.url);
@@ -379,7 +379,7 @@ void PluginManager::remove_repository(const std::string &url, Done done) {
                     repos.end());
         PluginStore *store = store_.get();
         if (!store) {
-            done(false, "Storage is not available on this TV");
+            done(false, "Bu TV'de depolama kullanılamıyor");
             return;
         }
         wnk::async::run_then_post<bool>(
@@ -388,7 +388,7 @@ void PluginManager::remove_repository(const std::string &url, Done done) {
             [this, repos, done](bool ok) {
                 if (ok) repos_ = repos;
                 changed();
-                done(ok, ok ? std::string() : "Could not save repositories");
+                done(ok, ok ? std::string() : "Depolar kaydedilemedi");
             });
     };
     if (ids.empty()) {
@@ -405,7 +405,7 @@ void PluginManager::remove_repository(const std::string &url, Done done) {
 void PluginManager::fetch_plugins(const RepositoryData &repo, PluginsDone done) {
     fetch(repo.url, kMaxRepoBytes, 5, [this, done](wnk::net::HttpResponse res) {
         if (!res.ok()) {
-            done(false, "Could not read the repository (" + net_error(res) + ")", {});
+            done(false, "Depo okunamadı (" + net_error(res) + ")", {});
             return;
         }
         std::string error;
@@ -432,7 +432,7 @@ void PluginManager::fetch_plugins(const RepositoryData &repo, PluginsDone done) 
                     acc->all.insert(acc->all.end(), list.begin(), list.end());
                     if (!e.empty()) acc->error = e;
                 } else {
-                    acc->error = "A plugin list could not be read (" + net_error(r) + ")";
+                    acc->error = "Bir eklenti listesi okunamadı (" + net_error(r) + ")";
                 }
                 if (--acc->left == 0) done(!acc->all.empty() || acc->error.empty(), acc->error, std::move(acc->all));
             });
@@ -442,16 +442,16 @@ void PluginManager::fetch_plugins(const RepositoryData &repo, PluginsDone done) 
 
 void PluginManager::install(const RepositoryData &repo, const SitePlugin &plugin, Done done) {
     if (plugin.disabled()) {
-        done(false, "The repository marks this plugin as not working");
+        done(false, "Depo bu eklentiyi çalışmıyor olarak işaretlemiş");
         return;
     }
     if (!store_) {
-        done(false, "Storage is not available on this TV");
+        done(false, "Bu TV'de depolama kullanılamıyor");
         return;
     }
     fetch(plugin.url, kMaxPluginBytes, 5, [this, repo, plugin, done](wnk::net::HttpResponse res) {
         if (!res.ok()) {
-            done(false, "Download failed (" + net_error(res) + ")");
+            done(false, "İndirme başarısız (" + net_error(res) + ")");
             return;
         }
         PluginStore *store = store_.get();
@@ -464,12 +464,12 @@ void PluginManager::install(const RepositoryData &repo, const SitePlugin &plugin
                 const std::string hash = core::Sha256::hex(*body);
                 const std::string expected = expected_sha256(plugin);
                 if (!expected.empty() && expected != hash) {
-                    r.error = "The download does not match the repository's hash";
+                    r.error = "İnen dosya deponun doğrulama koduyla uyuşmuyor";
                     return r;
                 }
                 const auto zip = core::check_plugin_archive(*body);
                 if (!zip.ok) {
-                    r.error = "Not a valid plugin: " + zip.error;
+                    r.error = "Geçerli bir eklenti değil: " + zip.error;
                     return r;
                 }
                 InstalledPlugin rec;
@@ -517,7 +517,7 @@ void PluginManager::uninstall(const std::string &id, Done done) {
     unload_plugin(id, [this, id, done] {
         PluginStore *store = store_.get();
         if (!store) {
-            done(false, "Storage is not available on this TV");
+            done(false, "Bu TV'de depolama kullanılamıyor");
             return;
         }
         const std::string path = plugin_path(id);
@@ -534,7 +534,7 @@ void PluginManager::uninstall(const std::string &id, Done done) {
                                      installed_.end());
                 }
                 changed();
-                done(ok, ok ? std::string() : "Could not remove the plugin");
+                done(ok, ok ? std::string() : "Eklenti kaldırılamadı");
             });
     });
 }
@@ -542,7 +542,7 @@ void PluginManager::uninstall(const std::string &id, Done done) {
 void PluginManager::set_enabled(const std::string &id, bool enabled, Done done) {
     PluginStore *store = store_.get();
     if (!store) {
-        done(false, "Storage is not available on this TV");
+        done(false, "Bu TV'de depolama kullanılamıyor");
         return;
     }
     wnk::async::run_then_post<bool>(
@@ -550,7 +550,7 @@ void PluginManager::set_enabled(const std::string &id, bool enabled, Done done) 
         [store, id, enabled](const wnk::async::CancellationToken &) { return store->set_enabled(id, enabled, nullptr); },
         [this, id, enabled, done](bool ok) {
             if (!ok) {
-                done(false, "Could not save");
+                done(false, "Kaydedilemedi");
                 return;
             }
             for (auto &p : installed_) {

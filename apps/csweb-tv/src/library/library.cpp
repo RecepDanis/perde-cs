@@ -36,14 +36,14 @@ EpisodeRef episode_from(const json &j) {
 
 const char *watch_type_label(WatchType t) {
     switch (t) {
-        case WatchType::Watching: return "Watching";
-        case WatchType::Completed: return "Completed";
-        case WatchType::OnHold: return "On hold";
-        case WatchType::Dropped: return "Dropped";
-        case WatchType::PlanToWatch: return "Plan to watch";
-        case WatchType::None: return "None";
+        case WatchType::Watching: return "İzleniyor";
+        case WatchType::Completed: return "Bitti";
+        case WatchType::OnHold: return "Beklemede";
+        case WatchType::Dropped: return "Bırakıldı";
+        case WatchType::PlanToWatch: return "İzlenecek";
+        case WatchType::None: return "Hiçbiri";
     }
-    return "None";
+    return "Hiçbiri";
 }
 
 const std::vector<WatchType> &watch_types() {
@@ -197,15 +197,15 @@ const std::vector<ListSorting> &local_sortings() {
 
 const char *sorting_label(ListSorting s) {
     switch (s) {
-        case ListSorting::Query: return "None";
-        case ListSorting::RatingHigh: return "Rating (high to low)";
-        case ListSorting::RatingLow: return "Rating (low to high)";
-        case ListSorting::UpdatedNew: return "Updated (new to old)";
-        case ListSorting::UpdatedOld: return "Updated (old to new)";
-        case ListSorting::AlphabeticalA: return "Alphabetical (A-Z)";
-        case ListSorting::AlphabeticalZ: return "Alphabetical (Z-A)";
-        case ListSorting::ReleaseDateNew: return "Release date (new to old)";
-        case ListSorting::ReleaseDateOld: return "Release date (old to new)";
+        case ListSorting::Query: return "Hiçbiri";
+        case ListSorting::RatingHigh: return "Puan (yüksekten düşüğe)";
+        case ListSorting::RatingLow: return "Puan (düşükten yükseğe)";
+        case ListSorting::UpdatedNew: return "Güncelleme (yeniden eskiye)";
+        case ListSorting::UpdatedOld: return "Güncelleme (eskiden yeniye)";
+        case ListSorting::AlphabeticalA: return "Alfabetik (A-Z)";
+        case ListSorting::AlphabeticalZ: return "Alfabetik (Z-A)";
+        case ListSorting::ReleaseDateNew: return "Çıkış tarihi (yeniden eskiye)";
+        case ListSorting::ReleaseDateOld: return "Çıkış tarihi (eskiden yeniye)";
     }
     return "";
 }

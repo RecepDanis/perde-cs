@@ -115,7 +115,7 @@ void ProxyPool::acquire(const std::string &country, wnk::async::CancellationToke
         }
     }
     const bool queued = pool_.submit([this, country, status, done](const wnk::async::CancellationToken &t) {
-        status("Getting the proxy list…");
+        status("Proxy listesi alınıyor…");
         wnk::net::HttpRequest req;
         req.url = proxy_list_url(country);
         req.timeout_ms = 20000;
@@ -146,7 +146,7 @@ void ProxyPool::acquire(const std::string &country, wnk::async::CancellationToke
             return;
         }
         WNK_LOGI(kCat, "testing %zu proxies for %s", all.size(), country.c_str());
-        status("Testing " + std::to_string(all.size()) + " proxies…");
+        status("Deneniyor: " + std::to_string(all.size()) + " proxy…");
         // All at once, each with a short limit: free proxies are mostly dead, and a round should take
         // seconds, not minutes.
         std::vector<std::thread> threads;

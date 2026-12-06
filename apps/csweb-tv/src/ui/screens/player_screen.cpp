@@ -57,7 +57,7 @@ std::string host_of(const std::string &url) {
 }
 
 std::string track_name(const TrackInfo &t) {
-    std::string name = !t.title.empty() ? t.title : !t.language.empty() ? t.language : "Track " + std::to_string(t.index);
+    std::string name = !t.title.empty() ? t.title : !t.language.empty() ? t.language : "Parça " + std::to_string(t.index);
     if (!t.codec_label.empty()) name += " (" + t.codec_label + ")";
     return name;
 }
@@ -119,26 +119,26 @@ PlayerScreen::PlayerScreen(app::Services &s, app::PlayTarget target)
     buttons.set_focus_scope();
     buttons.add<PillButton>("", "replay", PillButton::Style::Glass, [this](Ui &) {
         if (controller_) controller_->seek_relative(-seek_us(false));
-    }, 64).accessible_label = "Back";
+    }, 64).accessible_label = "Geri";
     pause_ = &buttons.add<PillButton>("", "pause", PillButton::Style::Glass, [this](Ui &) {
         if (controller_) controller_->toggle_pause();
     }, 64);
-    pause_->accessible_label = "Play or pause";
+    pause_->accessible_label = "Oynat ya da duraklat";
     pause_->name = "player.pause";
     buttons.add<PillButton>("", "skip", PillButton::Style::Glass, [this](Ui &) {
         if (controller_) controller_->seek_relative(seek_us(false));
-    }, 64).accessible_label = "Forward";
-    auto &src = buttons.add<PillButton>("Sources", "play", PillButton::Style::Glass, [this](Ui &ui) { open_sources(ui); }, 64);
+    }, 64).accessible_label = "İleri";
+    auto &src = buttons.add<PillButton>("Kaynaklar", "play", PillButton::Style::Glass, [this](Ui &ui) { open_sources(ui); }, 64);
     src.name = "player.sources";
-    buttons.add<PillButton>("Subtitles", "subtitles", PillButton::Style::Glass, [this](Ui &ui) { open_subtitles(ui); }, 64)
+    buttons.add<PillButton>("Altyazı", "subtitles", PillButton::Style::Glass, [this](Ui &ui) { open_subtitles(ui); }, 64)
         .name = "player.subtitles";
-    buttons.add<PillButton>("Audio", "audio", PillButton::Style::Glass, [this](Ui &ui) { open_audio(ui); }, 64).name =
+    buttons.add<PillButton>("Ses", "audio", PillButton::Style::Glass, [this](Ui &ui) { open_audio(ui); }, 64).name =
         "player.audio";
-    next_ = &buttons.add<PillButton>("Next episode", "skip", PillButton::Style::Glass, [this](Ui &ui) { play_next(ui); }, 64);
+    next_ = &buttons.add<PillButton>("Sonraki bölüm", "skip", PillButton::Style::Glass, [this](Ui &ui) { play_next(ui); }, 64);
     next_->name = "player.next";
     next_->set_visible(!target_.queue.empty());
     // isThereEpisodes: more than one episode in the list.
-    auto &eps = buttons.add<PillButton>("Episodes", "more", PillButton::Style::Glass, [this](Ui &ui) { open_episodes(ui); }, 64);
+    auto &eps = buttons.add<PillButton>("Bölümler", "more", PillButton::Style::Glass, [this](Ui &ui) { open_episodes(ui); }, 64);
     eps.name = "player.episodes";
     eps.set_visible(target_.episodes.size() > 1);
     bar_->set_visible(false);
@@ -167,11 +167,11 @@ PlayerScreen::PlayerScreen(app::Services &s, app::PlayTarget target)
     auto &lt = loading.add<Label>(target_.title, TextRole::Title);
     lt.set_font_size(theme::kDisplay).set_bold(true).set_max_lines(2);
     loading.add<Label>(target_.subtitle).set_color(theme::kTextSecondary);
-    loading_text_ = &loading.add<Label>("Loading links…");
+    loading_text_ = &loading.add<Label>("Bağlantılar yükleniyor…");
     loading_text_->set_muted(true).set_max_lines(3);
     auto &lrow = loading.add<wnk::ui::Row>(18);
     lrow.add<Spinner>(56);
-    skip_ = &lrow.add<PillButton>("Skip loading", "skip", PillButton::Style::Primary, [this](Ui &ui) { start_best(ui); }, 64);
+    skip_ = &lrow.add<PillButton>("Beklemeden başlat", "skip", PillButton::Style::Primary, [this](Ui &ui) { start_best(ui); }, 64);
     skip_->name = "player.skip";
     skip_->set_visible(false);
 }
@@ -238,10 +238,10 @@ void PlayerScreen::links_changed() {
         ++usable;
         if (player::link_priority(l, prefs) >= player::kAutoSkipPriority) auto_skip = true;
     }
-    loading_text_->set_text(links_.empty() ? "Loading links…" : "Loading links… " + std::to_string(links_.size()) + " found");
+    loading_text_->set_text(links_.empty() ? "Bağlantılar yükleniyor…" : "Bağlantılar yükleniyor… " + std::to_string(links_.size()) + " bulundu");
     if (usable > 0) {
         const bool was_hidden = !skip_->visible();
-        skip_->set_text("Skip loading (" + std::to_string(usable) + ")");
+        skip_->set_text("Beklemeden başlat (" + std::to_string(usable) + ")");
         skip_->set_visible(true);
         if (was_hidden) {
             if (Ui *u = this->ui()) u->focus(skip_);
@@ -261,7 +261,7 @@ void PlayerScreen::start_best(Ui &ui) {
             return;
         }
     }
-    if (!loading_) no_links(links_.empty() ? "No links found" : "No playable links found");
+    if (!loading_) no_links(links_.empty() ? "Bağlantı bulunamadı" : "Oynatılabilir bağlantı bulunamadı");
 }
 
 void PlayerScreen::no_links(const std::string &why, bool link_hints) {
@@ -309,12 +309,12 @@ void PlayerScreen::begin_torrent(Ui &ui, size_t index) {
     const runtime::Link &link = links_[index];
     WNK_LOGI(kCat, "playing link %zu: %s (torrent)", index, link.name.c_str());
     loading_view_->set_visible(true);
-    loading_text_->set_text("Starting the torrent…");
+    loading_text_->set_text("Torrent başlatılıyor…");
     bar_->set_visible(true);
     source_->set_text(link_label(link));
     if (!s_.torrent) {
         errored_.insert(index);
-        ui.toast("Torrents cannot be played here.", 3500);
+        ui.toast("Torrent burada oynatılamıyor.", 3500);
         next_mirror(ui);
         return;
     }
@@ -324,7 +324,7 @@ void PlayerScreen::begin_torrent(Ui &ui, size_t index) {
         link.url, torrent_cancel_.token(), life_.weak(),
         [this, index](const torrent::Progress &p) {
             if (current_ != index) return;
-            loading_text_->set_text("Starting the torrent… " + torrent::status_text(p));
+            loading_text_->set_text("Torrent başlatılıyor… " + torrent::status_text(p));
         },
         [this, index](const torrent::Resolved &r) {
             Ui *u = this->ui();
@@ -332,7 +332,7 @@ void PlayerScreen::begin_torrent(Ui &ui, size_t index) {
             if (!r.ok) {
                 WNK_LOGW(kCat, "torrent link %zu failed: %s", index, r.error.c_str());
                 errored_.insert(index);
-                u->toast("This torrent failed: " + r.error, 3500);
+                u->toast("Bu torrent açılamadı: " + r.error, 3500);
                 next_mirror(*u);
                 return;
             }
@@ -371,7 +371,7 @@ void PlayerScreen::start_link(Ui &ui, const runtime::Link &link) {
     }
     // Settings → Network → Proxies: this provider's videos go through a free proxy; find one first.
     loading_view_->set_visible(true);
-    loading_text_->set_text("Finding a proxy…");
+    loading_text_->set_text("Proxy aranıyor…");
     bar_->set_visible(true);
     source_->set_text(link_label(link));
     proxy_cancel_.cancel();
@@ -388,7 +388,7 @@ void PlayerScreen::start_link(Ui &ui, const runtime::Link &link) {
             if (proxy.empty()) {
                 WNK_LOGW(kCat, "proxy: %s", error.c_str());
                 errored_.insert(index);
-                u->toast("No working proxy: " + error, 4000);
+                u->toast("Çalışan proxy yok: " + error, 4000);
                 next_mirror(*u);
                 return;
             }
@@ -459,15 +459,15 @@ void PlayerScreen::open_link(Ui &ui, const runtime::Link &link, const std::strin
             s_.proxy->mark_bad(proxy_country_, proxy_in_use_);
             proxy_retries_++;
             retry_pending_ = true;
-            if (Ui *u = this->ui()) u->toast("Proxy failed; trying another (" + std::to_string(proxy_retries_) + ")", 2500);
+            if (Ui *u = this->ui()) u->toast("Proxy çalışmadı; başkası deneniyor (" + std::to_string(proxy_retries_) + ")", 2500);
         } else if (to == PlayState::Error) {
             // The next link is opened from update(): this controller must not be destroyed inside
             // its own callback.
             errored_.insert(current_);
             next_pending_ = true;
-            const std::string why = error.empty() ? std::string("playback error") : error;
+            const std::string why = error.empty() ? std::string("oynatma hatası") : error;
             const bool personal = !proxy_in_use_.empty() && proxy_country_.empty();
-            if (Ui *u = this->ui()) u->toast((personal ? "This link failed through your proxy: " : "This link failed: ") + why, 3500);
+            if (Ui *u = this->ui()) u->toast((personal ? "Bu bağlantı proxy'nden açılamadı: " : "Bu bağlantı açılamadı: ") + why, 3500);
         }
         show_controls();
     }));
@@ -501,7 +501,7 @@ void PlayerScreen::next_mirror(Ui &ui) {
             return;
         }
     }
-    no_links("No more links to try");
+    no_links("Denenecek başka bağlantı kalmadı");
 }
 
 player::LinkPreferences PlayerScreen::link_preferences() const {
@@ -638,8 +638,8 @@ void PlayerScreen::update(Ui &ui, float dt) {
         held_pending_ = false;
         next_pending_ = false;
         WNK_LOGW(kCat, "player: the TV's video decoder is still held by an earlier video");
-        no_links("The TV's video decoder is still held by the previous video. Close the app and open it "
-                 "again to play", false);
+        no_links("TV'nin video çözücüsü hâlâ önceki videoda. Uygulamayı kapatıp yeniden "
+                 "aç", false);
     }
     if (next_pending_) {
         next_pending_ = false;
@@ -686,7 +686,7 @@ void PlayerScreen::update(Ui &ui, float dt) {
     const bool live = s.duration_us == kNoTime && (s.info.container == "dash" || s.info.container == "hls");
     progress_->set_times(s.position_us, s.duration_us);
     // While scrubbing the time shows the target (Media3 updates exo_position on every scrub move).
-    time_->set_text(clock_text(progress_->shown_position()) + " / " + (live ? std::string("LIVE") : clock_text(s.duration_us)));
+    time_->set_text(clock_text(progress_->shown_position()) + " / " + (live ? std::string("CANLI") : clock_text(s.duration_us)));
     // The bar stays while paused, ended or failed, over a dialog and while scrubbing. Opening and
     // seeking do not hold it (the spinner shows those): with slow sources it stayed up for 20 s.
     // The countdown restarts when playback starts or resumes, not only on a key press (issue #44).
@@ -719,7 +719,7 @@ void PlayerScreen::update(Ui &ui, float dt) {
 }
 
 void PlayerScreen::open_sources(Ui &ui) {
-    auto d = std::make_unique<GlassDialog>("Sources", loading_ ? "Still loading links…" : std::string());
+    auto d = std::make_unique<GlassDialog>("Kaynaklar", loading_ ? "Bağlantılar hâlâ yükleniyor…" : std::string());
     Dialog *dlg = d.get();
     auto &scroll = d->body().add<ScrollView>();
     scroll.set_height(Dim::fixed(560));
@@ -728,8 +728,8 @@ void PlayerScreen::open_sources(Ui &ui) {
     for (size_t i : player::sort_links(links_, link_preferences())) {
         const auto &l = links_[i];
         std::string text = link_label(l);
-        if (!player::playable(l)) text += "  ·  not supported (" + player::unsupported_reason(l) + ")";
-        else if (errored_.count(i)) text += "  ·  failed";
+        if (!player::playable(l)) text += "  ·  desteklenmiyor (" + player::unsupported_reason(l) + ")";
+        else if (errored_.count(i)) text += "  ·  açılmadı";
         auto &b = list.add<PillButton>(text, i == current_ ? "check" : "", PillButton::Style::Glass, [this, dlg, i](Ui &u) {
             dlg->dismiss(u);
             if (player::playable(links_[i])) {
@@ -741,26 +741,26 @@ void PlayerScreen::open_sources(Ui &ui) {
         b.name = "sources." + std::to_string(i);
         if (i == current_) current = &b;
     }
-    d->add_button("Close");
+    d->add_button("Kapat");
     ui.show_dialog(std::move(d));
     if (current) ui.focus(current);
 }
 
 void PlayerScreen::open_subtitles(Ui &ui) {
-    auto d = std::make_unique<GlassDialog>("Subtitles");
+    auto d = std::make_unique<GlassDialog>("Altyazı");
     Dialog *dlg = d.get();
     auto &scroll = d->body().add<ScrollView>();
     scroll.set_height(Dim::fixed(560));
     auto &list = scroll.add<Column>(8);
     const int embedded = controller_ ? controller_->subtitle_track() : -1;
-    list.add<PillButton>("Off", external_sub_ < 0 && embedded < 0 ? "check" : "", PillButton::Style::Glass, [this, dlg](Ui &u) {
+    list.add<PillButton>("Kapalı", external_sub_ < 0 && embedded < 0 ? "check" : "", PillButton::Style::Glass, [this, dlg](Ui &u) {
         external_sub_ = -1;
         if (controller_) controller_->set_subtitle_track(-1);
         dlg->dismiss(u);
     }, 60);
     for (size_t i = 0; i < subtitles_.size(); i++) {
         const auto &sub = subtitles_[i];
-        list.add<PillButton>(sub.lang.empty() ? "Subtitle " + std::to_string(i + 1) : sub.lang,
+        list.add<PillButton>(sub.lang.empty() ? "Altyazı " + std::to_string(i + 1) : sub.lang,
                              external_sub_ == static_cast<int>(i) ? "check" : "", PillButton::Style::Glass,
                              [this, dlg, i](Ui &u) {
                                  dlg->dismiss(u);
@@ -779,8 +779,8 @@ void PlayerScreen::open_subtitles(Ui &ui) {
                              }, 60)
             .name = "subs.track." + std::to_string(index);
     }
-    d->add_button("Sync", [this](Ui &u) { open_subtitle_delay(u); });
-    d->add_button("Close");
+    d->add_button("Eşitle", [this](Ui &u) { open_subtitle_delay(u); });
+    d->add_button("Kapat");
     ui.show_dialog(std::move(d));
 }
 
@@ -799,18 +799,18 @@ void PlayerScreen::select_external_subtitle(Ui &ui, size_t index) {
         req.headers.emplace_back(k, v);
     }
     if (!own_agent) req.headers.emplace_back("User-Agent", player::kCloudStreamUserAgent);
-    ui.toast("Loading subtitles…", 1500);
+    ui.toast("Altyazı yükleniyor…", 1500);
     const bool sent = s_.http->send(req, {}, life_.weak(), [this, index](wnk::net::HttpResponse res) {
         Ui *u = this->ui();
         if (!res.ok()) {
-            if (u) u->toast("Subtitles could not be downloaded.");
+            if (u) u->toast("Altyazı indirilemedi.");
             return;
         }
         std::vector<SubtitleCue> cues;
         std::string error;
         if (!player::parse_subtitle_file(res.body, &cues, &error)) {
             WNK_LOGW(kCat, "subtitle file %zu: %s", index, error.c_str());
-            if (u) u->toast("This subtitle format is not supported.");
+            if (u) u->toast("Bu altyazı biçimi desteklenmiyor.");
             return;
         }
         external_cues_.clear();
@@ -819,7 +819,7 @@ void PlayerScreen::select_external_subtitle(Ui &ui, size_t index) {
         if (controller_) controller_->set_subtitle_track(-1);
         WNK_LOGI(kCat, "subtitle file %zu: %zu cues", index, external_cues_.size());
     });
-    if (!sent) ui.toast("Subtitles could not be downloaded.");
+    if (!sent) ui.toast("Altyazı indirilemedi.");
 }
 
 void PlayerScreen::auto_select_subtitles() {
@@ -850,8 +850,8 @@ void PlayerScreen::auto_select_subtitles() {
 
 void PlayerScreen::open_subtitle_delay(Ui &ui) {
     // CloudStream's subtitle offset: positive shows each line later, negative earlier.
-    auto d = std::make_unique<GlassDialog>("Subtitle sync", "Left and Right move the subtitles by a tenth of a second: positive shows them later, negative earlier.");
-    auto &slider = d->body().add<Slider>("Delay", -10.0f, 10.0f, 0.1f, static_cast<float>(sub_delay_us_) / 1e6f,
+    auto d = std::make_unique<GlassDialog>("Altyazı eşitleme", "Sol ve Sağ altyazıyı saniyenin onda biri kadar kaydırır: artı daha geç, eksi daha erken gösterir.");
+    auto &slider = d->body().add<Slider>("Gecikme", -10.0f, 10.0f, 0.1f, static_cast<float>(sub_delay_us_) / 1e6f,
                                          [this](Ui &, float v) { sub_delay_us_ = std::llround(v * 10.0f) * 100000; });
     slider.set_format([](float v) {
         char buf[32];
@@ -861,8 +861,8 @@ void PlayerScreen::open_subtitle_delay(Ui &ui) {
     slider.set_width(Dim::fixed(GlassDialog::kContentWidth));
     slider.name = "subs.delay";
     Slider *sp = &slider;
-    d->add_button("Reset", [this](Ui &) { sub_delay_us_ = 0; });
-    d->add_button("Done");
+    d->add_button("Sıfırla", [this](Ui &) { sub_delay_us_ = 0; });
+    d->add_button("Tamam");
     ui.show_dialog(std::move(d));
     ui.focus(sp);
 }
@@ -875,7 +875,7 @@ int64_t PlayerScreen::seek_us(bool controls_hidden) const {
 void PlayerScreen::open_audio(Ui &ui) {
     if (!controller_) return;
     const PlaybackSnapshot snap = controller_->snapshot();
-    auto d = std::make_unique<GlassDialog>("Audio");
+    auto d = std::make_unique<GlassDialog>("Ses");
     Dialog *dlg = d.get();
     size_t count = 0;
     for (const TrackInfo &t : tracks_) {
@@ -888,8 +888,8 @@ void PlayerScreen::open_audio(Ui &ui) {
                                       dlg->dismiss(u);
                                   }, 60);
     }
-    if (count == 0) d->body().add<Label>("No audio tracks to choose from.").set_muted(true);
-    d->add_button("Close");
+    if (count == 0) d->body().add<Label>("Seçilecek ses parçası yok.").set_muted(true);
+    d->add_button("Kapat");
     ui.show_dialog(std::move(d));
 }
 
@@ -942,7 +942,7 @@ void PlayerScreen::play_episode(Ui &ui, size_t index) {
 }
 
 void PlayerScreen::open_episodes(Ui &ui) {
-    auto d = std::make_unique<GlassDialog>("Episodes");
+    auto d = std::make_unique<GlassDialog>("Bölümler");
     Dialog *dlg = d.get();
     auto &scroll = d->body().add<ScrollView>();
     scroll.set_width(Dim::fixed(GlassDialog::kContentWidth)).set_height(Dim::fixed(600));
@@ -961,7 +961,7 @@ void PlayerScreen::open_episodes(Ui &ui) {
         b.name = "episodes." + std::to_string(i);
         if (i == target_.index) current = &b;
     }
-    d->add_button("Close");
+    d->add_button("Kapat");
     ui.show_dialog(std::move(d));
     if (current) ui.focus(current);
 }

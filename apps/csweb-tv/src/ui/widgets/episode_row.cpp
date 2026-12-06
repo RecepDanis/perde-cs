@@ -15,12 +15,12 @@ EpisodeRow::EpisodeRow(const runtime::Episode &ep, std::string fallback_image, C
     still_ = &add<ImageView>(ep.poster_url.empty() ? std::move(fallback_image) : ep.poster_url);
     still_->set_background(theme::kPlaceholder, 12);
     std::string head = ep.episode > 0 ? "E" + std::to_string(ep.episode) + "   " : std::string();
-    head += ep.name.empty() ? (ep.episode > 0 ? "Episode " + std::to_string(ep.episode) : "Episode") : ep.name;
+    head += ep.name.empty() ? (ep.episode > 0 ? "Bölüm " + std::to_string(ep.episode) : "Bölüm") : ep.name;
     title_ = &add<Label>(head);
     title_->set_bold(true).set_font_size(theme::kBody);
     std::string meta;
-    if (ep.season > 0) meta += "Season " + std::to_string(ep.season);
-    if (ep.run_time > 0) meta += std::string(meta.empty() ? "" : "  ·  ") + std::to_string(ep.run_time) + " min";
+    if (ep.season > 0) meta += "Sezon " + std::to_string(ep.season);
+    if (ep.run_time > 0) meta += std::string(meta.empty() ? "" : "  ·  ") + std::to_string(ep.run_time) + " dk";
     if (!ep.score.empty() && ep.score != "null") meta += std::string(meta.empty() ? "" : "  ·  ") + "★ " + ep.score;
     if (!ep.dub.empty()) meta += std::string(meta.empty() ? "" : "  ·  ") + ep.dub;
     meta_ = &add<Label>(meta, TextRole::Small);

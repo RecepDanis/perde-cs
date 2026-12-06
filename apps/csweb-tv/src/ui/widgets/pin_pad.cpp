@@ -76,9 +76,9 @@ PinPad::PinPad(Submit on_submit) : Column(24), on_submit_(std::move(on_submit)) 
         k.accessible_label = std::string(1, c);
         if (first_ == nullptr) first_ = &k;
     }
-    auto &del = keys.add<Key>("Delete", [this](Ui &) { backspace(); });
+    auto &del = keys.add<Key>("Sil", [this](Ui &) { backspace(); });
     del.name = "pin.delete";
-    del.accessible_label = "Delete";
+    del.accessible_label = "Sil";
     hint_ = &add<Label>("", TextRole::Small);
     hint_->set_muted(true).set_font_size(22);
     hint_->set_align(Align::Center, Align::Start);

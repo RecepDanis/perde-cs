@@ -2,8 +2,8 @@
 # CSWeb TV, the native app (apps/csweb-tv/README.md). Built inside the kit's tree through
 # WNK_EXTRA_APP_DIRS (the kit's cmake/ExtraApps.cmake).
 
-set(CSWEB_APP_ID org.csweb.tv)
-set(CSWEB_TITLE "CSWeb TV")
+set(CSWEB_APP_ID com.turksinema.cs)
+set(CSWEB_TITLE "Perde CS")
 # The legacy package (docs/legacy-build.md): TVs whose kernel is 32-bit (uname armv7l) cannot start the
 # aarch64 plugin runtime, and firmware before webOS 5.3.1 has no libcurl. With this ON the package is
 # org.csweb.tv.legacy, carries runtime-armv7 and its own libcurl. OFF (default) builds exactly the

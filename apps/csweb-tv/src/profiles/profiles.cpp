@@ -28,7 +28,7 @@ std::string clean_name(std::string name) {
 Profiles::Profiles() { ensure_default(); }
 
 void Profiles::ensure_default() {
-    if (find(0) == nullptr) list_.insert(list_.begin(), Profile{0, "Default", 0, {}});
+    if (find(0) == nullptr) list_.insert(list_.begin(), Profile{0, "Varsayılan", 0, {}});
     std::stable_sort(list_.begin(), list_.end(), [](const Profile &a, const Profile &b) { return (a.key_index == 0) > (b.key_index == 0); });
 }
 
@@ -42,7 +42,7 @@ Profiles Profiles::from_json(const nlohmann::json &j) {
             pr.key_index = e["keyIndex"].get<int>();
             if (pr.key_index < 0 || p.find(pr.key_index) != nullptr) continue;
             pr.name = clean_name(e.value("name", ""));
-            if (pr.name.empty()) pr.name = pr.key_index == 0 ? "Default" : "Profile " + std::to_string(pr.key_index);
+            if (pr.name.empty()) pr.name = pr.key_index == 0 ? "Varsayılan" : "Profil " + std::to_string(pr.key_index);
             const int img = e.contains("imageIndex") && e["imageIndex"].is_number_integer() ? e["imageIndex"].get<int>() : 0;
             pr.image_index = img >= 0 && img < kAvatarColours ? img : 0;
             pr.pin_hash = e.value("pinHash", "");
@@ -90,7 +90,7 @@ Profile &Profiles::add(const std::string &name) {
     Profile p;
     p.key_index = next + 1;
     p.name = clean_name(name);
-    if (p.name.empty()) p.name = "Profile " + std::to_string(p.key_index);
+    if (p.name.empty()) p.name = "Profil " + std::to_string(p.key_index);
     p.image_index = p.key_index % kAvatarColours;
     list_.push_back(std::move(p));
     return list_.back();

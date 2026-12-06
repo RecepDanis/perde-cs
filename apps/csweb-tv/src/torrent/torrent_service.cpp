@@ -162,10 +162,10 @@ bool parse_status(const std::string &json, std::string *hash, std::vector<Torren
 std::string status_text(const Progress &p) {
     std::string text;
     if (p.total_peers == 0 && p.active_peers == 0) {
-        text = "Looking for peers";
+        text = "Kaynak aranıyor";
     } else {
-        text = std::to_string(p.seeders) + (p.seeders == 1 ? " seed" : " seeds") + " · " + std::to_string(p.active_peers) +
-               " of " + std::to_string(p.total_peers) + " peers";
+        text = std::to_string(p.seeders) + (p.seeders == 1 ? " gönderen" : " gönderen") + " · " + std::to_string(p.active_peers) +
+               " of " + std::to_string(p.total_peers) + " bağlantı";
     }
     if (p.download_bps >= 1024) {
         char speed[32];

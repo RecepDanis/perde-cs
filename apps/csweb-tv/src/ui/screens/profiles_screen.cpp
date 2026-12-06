@@ -21,7 +21,7 @@ void prompt_pin(Ui &ui, const std::string &title, const std::string &message,
                 std::function<void(Ui &, const std::string &)> done) {
     auto d = std::make_unique<GlassDialog>(title, message);
     Dialog *dlg = d.get();
-    auto &field = d->body().add<TextField>("4 digits");
+    auto &field = d->body().add<TextField>("4 rakam");
     field.set_password(true).set_max_length(4);
     field.set_width(Dim::fixed(500));
     field.name = "profiles.pin";
@@ -30,8 +30,8 @@ void prompt_pin(Ui &ui, const std::string &title, const std::string &message,
         dlg->dismiss(u);
         done(u, pin);
     });
-    d->add_button("Cancel");
-    d->add_button("OK", [done, f](Ui &u) { done(u, f->text()); }).name = "profiles.pin.ok";
+    d->add_button("Vazgeç");
+    d->add_button("Tamam", [done, f](Ui &u) { done(u, f->text()); }).name = "profiles.pin.ok";
     ui.show_dialog(std::move(d));
     ui.focus(f);
 }
@@ -41,7 +41,7 @@ void ask_profile_name(Ui &ui, const std::string &title, const std::string &curre
                       std::function<void(Ui &, const std::string &)> done) {
     auto d = std::make_unique<GlassDialog>(title);
     Dialog *dlg = d.get();
-    auto &field = d->body().add<TextField>("Name");
+    auto &field = d->body().add<TextField>("Ad");
     field.set_max_length(40);
     field.set_text(current);
     field.set_width(Dim::fixed(700));
@@ -51,14 +51,14 @@ void ask_profile_name(Ui &ui, const std::string &title, const std::string &curre
         dlg->dismiss(u);
         done(u, name);
     });
-    d->add_button("Cancel");
-    d->add_button("OK", [done, f](Ui &u) { done(u, f->text()); }).name = "profiles.name.ok";
+    d->add_button("Vazgeç");
+    d->add_button("Tamam", [done, f](Ui &u) { done(u, f->text()); }).name = "profiles.name.ok";
     ui.show_dialog(std::move(d));
     ui.focus(f);
 }
 
 void choose_profile_colour(Ui &ui, app::Services &s, int key_index, std::function<void(Ui &)> changed) {
-    auto d = std::make_unique<GlassDialog>("Colour");
+    auto d = std::make_unique<GlassDialog>("Renk");
     // Six avatars with their focus rings need more than the standard panel's content width.
     d->set_panel_width(1060);
     Dialog *dlg = d.get();
@@ -74,10 +74,10 @@ void choose_profile_colour(Ui &ui, app::Services &s, int key_index, std::functio
             if (changed) changed(u);
         }, 96);
         a.name = "profiles.colour." + std::to_string(c);
-        a.accessible_label = "Colour " + std::to_string(c + 1);
+        a.accessible_label = "Renk " + std::to_string(c + 1);
         if (p && p->image_index == c) current = &a;
     }
-    d->add_button("Cancel");
+    d->add_button("Vazgeç");
     ui.show_dialog(std::move(d));
     if (current) ui.focus(current);
 }
@@ -90,9 +90,9 @@ void unlock_profile(Ui &ui, app::Services &s, int key_index, std::function<void(
         return;
     }
     const std::string name = p->name;
-    prompt_pin(ui, "Enter the PIN for " + name, "", [&s, key_index, then, name](Ui &u, const std::string &pin) {
+    prompt_pin(ui, "PIN'i gir: " + name, "", [&s, key_index, then, name](Ui &u, const std::string &pin) {
         if (!s.profiles.check_pin(key_index, pin)) {
-            u.toast("Wrong PIN for " + name + ".");  // the PIN itself is never logged or shown
+            u.toast("Yanlış PIN: " + name + ".");  // the PIN itself is never logged or shown
             return;
         }
         then(u);
@@ -100,14 +100,14 @@ void unlock_profile(Ui &ui, app::Services &s, int key_index, std::function<void(
 }
 
 ProfilesScreen::ProfilesScreen(app::Services &s, bool startup, std::function<void(Ui &)> on_chosen)
-    : Screen("Profiles"), s_(s), startup_(startup), on_chosen_(std::move(on_chosen)) {
+    : Screen("Profiller"), s_(s), startup_(startup), on_chosen_(std::move(on_chosen)) {
     name = "profiles";
     set_background(theme::kBackground);
     auto &col = add<Column>(34);
     col.set_width(Dim::fill()).set_height(Dim::fill());
     col.set_padding({theme::kSafeX, 150, theme::kSafeX, 80});
     col.set_align(Align::Center, Align::Start);
-    auto &title = col.add<Label>("Who's watching?", TextRole::Title);
+    auto &title = col.add<Label>("Kim izliyor?", TextRole::Title);
     title.set_font_size(56).set_bold(true);
     title.set_align(Align::Center, Align::Start);
     hint_ = &col.add<Label>("");
@@ -120,7 +120,7 @@ ProfilesScreen::ProfilesScreen(app::Services &s, bool startup, std::function<voi
     pin_ = &col.add<PinPad>([this](Ui &ui, const std::string &pin) {
         const int key = pin_for_;
         if (!s_.profiles.check_pin(key, pin)) {
-            pin_->show_error("Wrong PIN. Try again.");  // the PIN itself is never logged or shown
+            pin_->show_error("Yanlış PIN. Tekrar dene.");  // the PIN itself is never logged or shown
             return;
         }
         close_pin(ui);
@@ -136,7 +136,7 @@ ProfilesScreen::ProfilesScreen(app::Services &s, bool startup, std::function<voi
     auto &corner = add<wnk::ui::Row>(0);
     corner.set_align(Align::End, Align::End);
     corner.set_padding({0, 0, theme::kSafeX, 64});
-    manage_ = &corner.add<PillButton>("Manage profiles", "settings", PillButton::Style::Glass, [this](Ui &ui) {
+    manage_ = &corner.add<PillButton>("Profilleri yönet", "settings", PillButton::Style::Glass, [this](Ui &ui) {
         managing_ = !managing_;
         close_pin(ui);
         rebuild();
@@ -175,9 +175,9 @@ void ProfilesScreen::save() { s_.settings->set(settings::kProfiles, s_.profiles.
 void ProfilesScreen::rebuild() {
     tiles_->clear_children();
     first_ = nullptr;
-    hint_->set_text(managing_ ? "Choose a profile to change it."
-                              : "Each profile has its own library, home source and searches.");
-    manage_->set_text(managing_ ? "Done" : "Manage profiles");
+    hint_->set_text(managing_ ? "Değiştirmek için bir profil seç."
+                              : "Her profilin kendi kitaplığı, ana sayfa kaynağı ve aramaları var.");
+    manage_->set_text(managing_ ? "Tamam" : "Profilleri yönet");
     manage_->set_icon(managing_ ? "check" : "settings");
     for (const auto &p : s_.profiles.all()) {
         const int key = p.key_index;
@@ -190,13 +190,13 @@ void ProfilesScreen::rebuild() {
         a.name = "profiles.profile." + std::to_string(key);
         if (first_ == nullptr || key == s_.profiles.selected()) first_ = &a;
     }
-    auto &add = tiles_->add<ProfileAvatar>("Add", "+", -1, [this](Ui &ui) { add_profile(ui); });
+    auto &add = tiles_->add<ProfileAvatar>("Ekle", "+", -1, [this](Ui &ui) { add_profile(ui); });
     add.name = "profiles.add";
-    add.accessible_label = "Add profile";
+    add.accessible_label = "Profil ekle";
 }
 
 void ProfilesScreen::add_profile(Ui &ui) {
-    ask_profile_name(ui, "New profile", "", [this](Ui &u, const std::string &name) {
+    ask_profile_name(ui, "Yeni profil", "", [this](Ui &u, const std::string &name) {
         if (name.empty()) return;
         const int key = s_.profiles.add(name).key_index;
         save();
@@ -226,7 +226,7 @@ void ProfilesScreen::open_pin(Ui &ui, int key_index) {
     if (p == nullptr) return;
     pin_for_ = key_index;
     pin_->clear();
-    pin_->set_prompt("Enter the PIN for " + p->name);
+    pin_->set_prompt("PIN'i gir: " + p->name);
     pin_->set_visible(true);
     if (pin_->first_key()) ui.focus(pin_->first_key());
 }
@@ -254,43 +254,43 @@ void ProfilesScreen::edit(Ui &ui, int key_index) {
             fn(u);
         }, 60).name = "profiles.edit." + id;
     };
-    add("Rename", "", [this, key_index](Ui &u) {
+    add("Yeniden adlandır", "", [this, key_index](Ui &u) {
         const profiles::Profile *q = s_.profiles.find(key_index);
-        ask_profile_name(u, "Rename profile", q ? q->name : "", [this, key_index](Ui &v, const std::string &name) {
+        ask_profile_name(u, "Profili yeniden adlandır", q ? q->name : "", [this, key_index](Ui &v, const std::string &name) {
             if (s_.profiles.rename(key_index, name)) save();
             rebuild();
             if (first_) v.focus(first_);
         });
     }, "rename");
-    add("Colour", "", [this, key_index](Ui &u) {
+    add("Renk", "", [this, key_index](Ui &u) {
         choose_profile_colour(u, s_, key_index, [this](Ui &) { rebuild(); });
     }, "colour");
     // Changing or removing a PIN asks for the current one first.
-    add(p->locked() ? "Change PIN" : "Set a PIN", "lock", [this, key_index](Ui &u) {
+    add(p->locked() ? "PIN'i değiştir" : "PIN koy", "lock", [this, key_index](Ui &u) {
         unlock_profile(u, s_, key_index, [this, key_index](Ui &v) {
-            ask_pin(v, "New PIN", [this, key_index](Ui &w, const std::string &pin) {
+            ask_pin(v, "Yeni PIN", [this, key_index](Ui &w, const std::string &pin) {
                 if (!s_.profiles.set_pin(key_index, pin)) {
-                    w.toast("A PIN is four digits.");
+                    w.toast("PIN dört rakamdır.");
                     return;
                 }
                 save();
                 rebuild();
-                w.toast("PIN set.");
+                w.toast("PIN kondu.");
             });
         });
     }, "pin");
     if (p->locked()) {
-        add("Remove PIN", "", [this, key_index](Ui &u) {
+        add("PIN'i kaldır", "", [this, key_index](Ui &u) {
             unlock_profile(u, s_, key_index, [this, key_index](Ui &v) {
                 s_.profiles.set_pin(key_index, "");
                 save();
                 rebuild();
-                v.toast("PIN removed.");
+                v.toast("PIN kaldırıldı.");
             });
         }, "unpin");
     }
     if (key_index != 0) {
-        add("Delete profile", "trash", [this, key_index](Ui &u) {
+        add("Profili sil", "trash", [this, key_index](Ui &u) {
             unlock_profile(u, s_, key_index, [this, key_index](Ui &v) {
                 const bool was_current = s_.profiles.selected() == key_index;
                 if (was_current) s_.router->switch_profile(v, 0, false);  // stay here
@@ -304,13 +304,13 @@ void ProfilesScreen::edit(Ui &ui, int key_index) {
             });
         }, "delete");
     }
-    d->add_button("Close");
+    d->add_button("Kapat");
     ui.show_dialog(std::move(d));
 }
 
 
 void ProfilesScreen::ask_pin(Ui &ui, const std::string &title, std::function<void(Ui &, const std::string &)> done) {
-    prompt_pin(ui, title, "Four digits, asked when this profile is chosen.", std::move(done));
+    prompt_pin(ui, title, "Dört rakam; bu profil seçilince sorulur.", std::move(done));
 }
 
 }  // namespace csweb::ui

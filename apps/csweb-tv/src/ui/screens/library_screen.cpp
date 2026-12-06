@@ -23,7 +23,7 @@ std::vector<std::string> tab_titles(const library::Library &lib) {
 }
 }  // namespace
 
-LibraryScreen::LibraryScreen(app::Services &s) : Screen("Library"), s_(s) {
+LibraryScreen::LibraryScreen(app::Services &s) : Screen("Kitaplık"), s_(s) {
     name = "library";
     auto &col = add<Column>(24);
     col.set_padding({theme::kSafeX, 170, theme::kSafeX, 40});
@@ -77,8 +77,8 @@ void LibraryScreen::rebuild() {
     library::sort_bookmarks(shown_, sorting());
     sort_->set_text(library::sorting_label(sorting()));
     // Shows whose plugin is not loaded still open: Details reports what the provider answers.
-    empty_->set_text(shown_.empty() ? std::string("Nothing in ") + library::watch_type_label(type) +
-                                          " yet. Use the bookmark button on a show's page."
+    empty_->set_text(shown_.empty() ? std::string("Henüz boş: ") + library::watch_type_label(type) +
+                                          ". İçerik sayfasındaki kitaplık düğmesini kullan."
                                     : "");
     empty_->set_visible(shown_.empty());
     grid_->set_items(shown_.size(), [this](Ui &, size_t i) {
@@ -96,7 +96,7 @@ library::ListSorting LibraryScreen::sorting() const {
 }
 
 void LibraryScreen::choose_sorting(Ui &ui) {
-    auto d = std::make_unique<GlassDialog>("Sort");
+    auto d = std::make_unique<GlassDialog>("Sırala");
     Dialog *dlg = d.get();
     View *current = nullptr;
     for (library::ListSorting m : library::local_sortings()) {
@@ -109,7 +109,7 @@ void LibraryScreen::choose_sorting(Ui &ui) {
         b.name = "library.sort." + std::to_string(static_cast<int>(m));
         if (m == sorting()) current = &b;
     }
-    d->add_button("Close");
+    d->add_button("Kapat");
     ui.show_dialog(std::move(d));
     if (current) ui.focus(current);
 }

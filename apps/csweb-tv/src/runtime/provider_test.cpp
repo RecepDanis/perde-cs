@@ -17,10 +17,10 @@ std::string first_word(const std::string &name) {
 
 const char *test_state_name(ProviderTest::State s) {
     switch (s) {
-        case ProviderTest::State::Waiting: return "Waiting";
-        case ProviderTest::State::Running: return "Running";
-        case ProviderTest::State::Passed: return "Passed";
-        case ProviderTest::State::Failed: return "Failed";
+        case ProviderTest::State::Waiting: return "Bekliyor";
+        case ProviderTest::State::Running: return "Çalışıyor";
+        case ProviderTest::State::Passed: return "Geçti";
+        case ProviderTest::State::Failed: return "Kaldı";
     }
     return "?";
 }

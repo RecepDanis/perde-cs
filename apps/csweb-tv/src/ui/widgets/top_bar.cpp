@@ -24,10 +24,10 @@ TopBar::TopBar(app::Router &router, Tab current) : Row(0), router_(router) {
     avatar_->set_bold(true).set_text_align(Align::Center);
     avatar_->set_size(72, 72);
     avatar_->set_padding({0, 18, 0, 0});
-    // The profile's name ("Profiles" while there is only the default one); opens the picker.
+    // The profile's name ("Profiller" while there is only the default one); opens the picker.
     who_ = &left.add<PillButton>("", "", PillButton::Style::Ghost, [&router](Ui &ui) { router.open_profiles(ui); }, 56);
     who_->name = "nav.profile";
-    who_->accessible_label = "Profiles";
+    who_->accessible_label = "Profiller";
     profile_sub_ = router.services().profile_changed.subscribe([this] { show_profile(); });
     show_profile();
 
@@ -36,10 +36,10 @@ TopBar::TopBar(app::Router &router, Tab current) : Row(0), router_(router) {
         const char *text, *icon;
         Tab tab;
     };
-    const Item items[] = {{"Home", "", Tab::Home},
-                          {"Search", "search", Tab::Search},
-                          {"Library", "bookmark", Tab::Library},
-                          {"Settings", "settings", Tab::Settings}};
+    const Item items[] = {{"Ana Sayfa", "", Tab::Home},
+                          {"Ara", "search", Tab::Search},
+                          {"Kitaplık", "bookmark", Tab::Library},
+                          {"Ayarlar", "settings", Tab::Settings}};
     for (const auto &it : items) {
         const Tab tab = it.tab;
         auto &b = nav.add_tab(it.text, it.icon, [&router, tab](Ui &ui) { router.open_tab(ui, tab); });
@@ -88,7 +88,7 @@ void TopBar::show_profile() {
     const profiles::Profile &p = s.profiles.current();
     avatar_->set_text(profiles::initials(p.name));
     avatar_->set_background(theme::avatar_colour(p.image_index), 36);
-    who_->set_text(s.profiles.all().size() > 1 ? p.name : "Profiles");
+    who_->set_text(s.profiles.all().size() > 1 ? p.name : "Profiller");
 }
 
 }  // namespace csweb::ui

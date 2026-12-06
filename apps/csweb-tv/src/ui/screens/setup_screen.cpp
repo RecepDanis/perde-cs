@@ -17,7 +17,7 @@ using namespace wnk::ui;
 
 namespace {
 constexpr const char *kCat = "csweb";
-const char *const kStepNames[] = {"Welcome", "Who's watching", "Ready"};
+const char *const kStepNames[] = {"Hoş geldin", "Kim izliyor", "Hazır"};
 constexpr int kSteps = 3;
 
 // The numbered steps across the top (design 14): done in the accent colour, the current one white.
@@ -66,10 +66,10 @@ void brand_card(Column &side) {
     logo.set_fit(ImageFit::Contain);
     logo.set_size(380, 180);
     logo.set_align(Align::Center, Align::Start);
-    auto &name = side.add<Label>("CloudStream", TextRole::Title);
+    auto &name = side.add<Label>("Perde CS", TextRole::Title);
     name.set_bold(true).set_font_size(theme::kTitle);
     name.set_align(Align::Center, Align::Start);
-    auto &tag = side.add<Label>("Native app for LG webOS", TextRole::Small);
+    auto &tag = side.add<Label>("LG webOS için CloudStream", TextRole::Small);
     tag.set_color(theme::kTextSecondary).set_font_size(theme::kLabel);
     tag.set_align(Align::Center, Align::Start);
 }
@@ -123,18 +123,18 @@ void SetupScreen::show_step(Ui *ui, int step) {
 }
 
 void SetupScreen::build_welcome() {
-    main_->add<Label>("Welcome to CloudStream", TextRole::Title).set_font_size(72).set_bold(true).set_max_lines(2);
-    main_->add<Label>("This app comes with no content of its own. Everything you browse comes from extensions in "
-                      "repositories you choose to add. Only add sources you trust and are allowed to use.")
+    main_->add<Label>("Perde CS'ye hoş geldin", TextRole::Title).set_font_size(72).set_bold(true).set_max_lines(2);
+    main_->add<Label>("Bu uygulamanın kendi içeriği yok. Gördüğün her şey, eklediğin depolardaki "
+                      "eklentilerden gelir. Yalnızca güvendiğin ve kullanma hakkın olan kaynakları ekle.")
         .set_color(theme::kTextSecondary)
         .set_font_size(theme::kBody)
         .set_max_lines(5);
-    main_->add<Label>("Next, add the people who watch on this TV.")
+    main_->add<Label>("Sırada bu TV'de izleyen kişileri eklemek var.")
         .set_color(theme::kTextMuted)
         .set_font_size(theme::kLabel);
     auto &buttons = main_->add<wnk::ui::Row>(16);
     buttons.set_padding({0, 18, 0, 0});
-    auto &go = buttons.add<PillButton>("Get started", "chevron-right", PillButton::Style::Primary,
+    auto &go = buttons.add<PillButton>("Başla", "chevron-right", PillButton::Style::Primary,
                                        [this](Ui &ui) { show_step(&ui, 1); }, 68);
     go.name = "setup.start";
     first_ = &go;
@@ -142,9 +142,9 @@ void SetupScreen::build_welcome() {
 }
 
 void SetupScreen::build_profiles() {
-    main_->add<Label>("Who's watching?", TextRole::Title).set_font_size(72).set_bold(true);
-    main_->add<Label>("Add everyone who watches on this TV. Each profile keeps its own library, continue watching, "
-                      "home source and searches. Choose a profile to rename it or change its colour.")
+    main_->add<Label>("Kim izliyor?", TextRole::Title).set_font_size(72).set_bold(true);
+    main_->add<Label>("Bu TV'de izleyen herkesi ekle. Her profil kendi kitaplığını, izlemeye devam listesini, "
+                      "ana sayfa kaynağını ve aramalarını tutar. Adını ya da rengini değiştirmek için profili seç.")
         .set_color(theme::kTextSecondary)
         .set_font_size(theme::kBody)
         .set_max_lines(4);
@@ -160,40 +160,40 @@ void SetupScreen::build_profiles() {
         if (focus == nullptr || key == focus_key_) focus = &a;
     }
     if (s_.profiles.all().size() < 8) {
-        auto &add = row.add<ProfileAvatar>("Add", "+", -1, [this](Ui &ui) { add_profile(ui); }, 160);
+        auto &add = row.add<ProfileAvatar>("Ekle", "+", -1, [this](Ui &ui) { add_profile(ui); }, 160);
         add.name = "setup.add";
-        add.accessible_label = "Add profile";
+        add.accessible_label = "Profil ekle";
     }
     auto &buttons = main_->add<wnk::ui::Row>(16);
     buttons.set_padding({0, 10, 0, 0});
-    auto &next = buttons.add<PillButton>("Continue", "chevron-right", PillButton::Style::Primary,
+    auto &next = buttons.add<PillButton>("Devam", "chevron-right", PillButton::Style::Primary,
                                          [this](Ui &ui) { show_step(&ui, 2); }, 68);
     next.name = "setup.continue";
-    buttons.add<PillButton>("Back", "back", PillButton::Style::Glass, [this](Ui &ui) { show_step(&ui, 0); }, 68).name =
+    buttons.add<PillButton>("Geri", "back", PillButton::Style::Glass, [this](Ui &ui) { show_step(&ui, 0); }, 68).name =
         "setup.back";
     first_ = focus_key_ >= 0 && focus ? focus : &next;
     focus_key_ = -1;
 }
 
 void SetupScreen::build_finish() {
-    main_->add<Label>("You're all set", TextRole::Title).set_font_size(72).set_bold(true);
-    main_->add<Label>("To start browsing, add a repository of extensions and install the ones you want. You can do it "
-                      "now, or later from Settings > Extensions.")
+    main_->add<Label>("Her şey hazır", TextRole::Title).set_font_size(72).set_bold(true);
+    main_->add<Label>("Başlamak için bir eklenti deposu ekle ve istediğin eklentileri kur. Bunu şimdi "
+                      "ya da daha sonra Ayarlar > Eklentiler'den yapabilirsin.")
         .set_color(theme::kTextSecondary)
         .set_font_size(theme::kBody)
         .set_max_lines(4);
     const size_t n = s_.profiles.all().size();
     if (n > 1) {
-        main_->add<Label>("When the app starts, it will ask who's watching.")
+        main_->add<Label>("Uygulama açılınca kimin izlediğini soracak.")
             .set_color(theme::kTextMuted)
             .set_font_size(theme::kLabel);
     }
     auto &buttons = main_->add<wnk::ui::Row>(16);
     buttons.set_padding({0, 18, 0, 0});
-    auto &ext = buttons.add<PillButton>("Open extensions", "extensions", PillButton::Style::Primary,
+    auto &ext = buttons.add<PillButton>("Eklentileri aç", "extensions", PillButton::Style::Primary,
                                         [this](Ui &ui) { finish(ui, true); }, 68);
     ext.name = "setup.extensions";
-    buttons.add<PillButton>("Go to Home", "", PillButton::Style::Glass, [this](Ui &ui) { finish(ui, false); }, 68).name =
+    buttons.add<PillButton>("Ana Sayfa'ya git", "", PillButton::Style::Glass, [this](Ui &ui) { finish(ui, false); }, 68).name =
         "setup.home";
     first_ = &ext;
     brand_card(*side_);
@@ -210,9 +210,9 @@ void SetupScreen::edit_profile(Ui &ui, int key_index) {
             fn(u);
         }, 60).name = "setup.edit." + id;
     };
-    add("Rename", "", [this, key_index](Ui &u) {
+    add("Yeniden adlandır", "", [this, key_index](Ui &u) {
         const profiles::Profile *q = s_.profiles.find(key_index);
-        ask_profile_name(u, "Rename profile", q ? q->name : "", [this, key_index](Ui &v, const std::string &name) {
+        ask_profile_name(u, "Profili yeniden adlandır", q ? q->name : "", [this, key_index](Ui &v, const std::string &name) {
             if (s_.profiles.rename(key_index, name)) {
                 s_.settings->set(settings::kProfiles, s_.profiles.to_json());
                 s_.profile_changed.emit();
@@ -221,14 +221,14 @@ void SetupScreen::edit_profile(Ui &ui, int key_index) {
             show_step(&v, 1);
         });
     }, "rename");
-    add("Colour", "", [this, key_index](Ui &u) {
+    add("Renk", "", [this, key_index](Ui &u) {
         choose_profile_colour(u, s_, key_index, [this, key_index](Ui &v) {
             focus_key_ = key_index;
             show_step(&v, 1);
         });
     }, "colour");
     if (key_index != 0) {
-        add("Remove", "trash", [this, key_index](Ui &u) {
+        add("Kaldır", "trash", [this, key_index](Ui &u) {
             if (s_.profiles.selected() == key_index) s_.router->switch_profile(u, 0, false);
             s_.profiles.remove(key_index);
             s_.settings->set(settings::kProfiles, s_.profiles.to_json());
@@ -237,12 +237,12 @@ void SetupScreen::edit_profile(Ui &ui, int key_index) {
             show_step(&u, 1);
         }, "remove");
     }
-    d->add_button("Close");
+    d->add_button("Kapat");
     ui.show_dialog(std::move(d));
 }
 
 void SetupScreen::add_profile(Ui &ui) {
-    ask_profile_name(ui, "New profile", "", [this](Ui &u, const std::string &name) {
+    ask_profile_name(ui, "Yeni profil", "", [this](Ui &u, const std::string &name) {
         if (name.empty()) return;
         const int key = s_.profiles.add(name).key_index;
         s_.settings->set(settings::kProfiles, s_.profiles.to_json());

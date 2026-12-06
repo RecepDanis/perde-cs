@@ -24,7 +24,7 @@ bool normalize_proxy_url(const std::string &typed, std::string *out, std::string
     while (!s.empty() && std::isspace(static_cast<unsigned char>(s.front()))) s.erase(s.begin());
     while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back()))) s.pop_back();
     if (s.empty()) {
-        *error = "Type the proxy's address";
+        *error = "Proxy adresini yaz";
         return false;
     }
     std::string scheme = "http";
@@ -46,25 +46,25 @@ bool normalize_proxy_url(const std::string &typed, std::string *out, std::string
         login = s.substr(0, at);
         s = s.substr(at + 1);
         if (login.empty() || login.find_first_of(" /\t") != std::string::npos) {
-            *error = "The login before @ is not valid";
+            *error = "@ işaretinden önceki kullanıcı bilgisi geçersiz";
             return false;
         }
     }
     const size_t colon = s.rfind(':');
     if (colon == std::string::npos || colon == 0 || colon + 1 >= s.size()) {
-        *error = "Add the port, like 1.2.3.4:8080";
+        *error = "Portu da yaz, örneğin 1.2.3.4:8080";
         return false;
     }
     const std::string host = s.substr(0, colon), port = s.substr(colon + 1);
     for (char c : host) {
         if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '.' || c == '-' || c == '[' || c == ']' || c == ':')) {
-            *error = "The host is not valid";
+            *error = "Adres geçersiz";
             return false;
         }
     }
     if (port.size() > 5 || port.find_first_not_of("0123456789") != std::string::npos || std::stoi(port) < 1 ||
         std::stoi(port) > 65535) {
-        *error = "The port must be a number from 1 to 65535";
+        *error = "Port 1 ile 65535 arasında bir sayı olmalı";
         return false;
     }
     *out = scheme + "://" + (login.empty() ? "" : login + "@") + host + ":" + port;

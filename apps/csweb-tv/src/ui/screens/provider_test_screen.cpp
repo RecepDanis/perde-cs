@@ -19,19 +19,19 @@ namespace {
 constexpr const char *kCat = "csweb";
 }
 
-ProviderTestScreen::ProviderTestScreen(app::Services &s) : Screen("Test extensions"), s_(s) {
+ProviderTestScreen::ProviderTestScreen(app::Services &s) : Screen("Eklentileri test et"), s_(s) {
     name = "provider_tests";
     auto &scroll = add<ScrollView>();
     scroll.margin = 160;
     auto &col = scroll.add<Column>(22);
     col.set_padding({theme::kSafeX, 120, theme::kSafeX, 80});
-    col.add<Label>("Test extensions", TextRole::Title).set_font_size(theme::kDisplay).set_bold(true);
-    auto &intro = col.add<Label>("Each source loads its home page, searches, opens a result and loads its links, as CloudStream's "
-                                 "provider test does. This uses the network and can take a minute.");
+    col.add<Label>("Eklentileri test et", TextRole::Title).set_font_size(theme::kDisplay).set_bold(true);
+    auto &intro = col.add<Label>("Her kaynak ana sayfasını yükler, arama yapar, bir sonucu açar ve bağlantılarını getirir ("
+                                 "CloudStream'in testi gibi). İnternet kullanır, bir dakika sürebilir.");
     intro.set_muted(true).set_max_lines(2);
     intro.set_width(Dim::fixed(1400));
     auto &bar = col.add<wnk::ui::Row>(24);
-    start_ = &bar.add<PillButton>("Start", "play", PillButton::Style::Primary, [this](Ui &) {
+    start_ = &bar.add<PillButton>("Başlat", "play", PillButton::Style::Primary, [this](Ui &) {
         if (started_ && std::any_of(tests_.begin(), tests_.end(), [](const auto &t) {
                 return t->state() == runtime::ProviderTest::State::Running;
             })) {
@@ -97,13 +97,13 @@ void ProviderTestScreen::refresh() {
         running += t.state() == runtime::ProviderTest::State::Running;
     }
     if (!started_) {
-        summary_->set_text(s_.plugins->providers().empty() ? "No sources are loaded."
-                                                           : std::to_string(s_.plugins->providers().size()) + " sources loaded");
+        summary_->set_text(s_.plugins->providers().empty() ? "Yüklü kaynak yok."
+                                                           : std::to_string(s_.plugins->providers().size()) + " kaynak yüklü");
     } else {
-        summary_->set_text("Passed " + std::to_string(passed) + "   Failed " + std::to_string(failed) + "   Total " +
+        summary_->set_text("Geçti " + std::to_string(passed) + "   Kaldı " + std::to_string(failed) + "   Toplam " +
                            std::to_string(tests_.size()));
     }
-    start_->set_text(running > 0 ? "Stop" : started_ ? "Start again" : "Start");
+    start_->set_text(running > 0 ? "Durdur" : started_ ? "Yeniden başlat" : "Başlat");
     start_->set_icon(running > 0 ? "pause" : "play");
     if (started_ && running == 0 && !tests_.empty() && !reported_) {
         reported_ = true;
@@ -118,10 +118,10 @@ void ProviderTestScreen::show_log(Ui &ui, size_t index) {
     std::string text;
     for (const auto &l : t.log()) text += std::string(1, l.level) + "  " + l.text + "\n";
     auto d = std::make_unique<GlassDialog>(t.provider().name + " · " + runtime::test_state_name(t.state()));
-    auto &view = d->body().add<TextView>(text.empty() ? "Not started." : text, TextRole::Small);
+    auto &view = d->body().add<TextView>(text.empty() ? "Başlamadı." : text, TextRole::Small);
     view.set_width(Dim::fixed(GlassDialog::kContentWidth)).set_height(Dim::fixed(520));
     view.name = "tests.log";
-    d->add_button("Close");
+    d->add_button("Kapat");
     ui.show_dialog(std::move(d));
 }
 
