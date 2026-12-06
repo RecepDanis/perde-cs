@@ -10,6 +10,8 @@
 //   - no provider or no plugins: an empty state that leads to Extensions;
 //   - above the provider's rows, Continue watching (HomeViewModel.getResumeWatching): the shows with
 //     an episode to resume, most recent first; choosing one opens it and resumes.
+// Perde: "Karışık" (the default until a source is chosen) shows one random section from each of up
+// to kMixSources random providers, a few requests at a time; each row opens with its own provider.
 #pragma once
 
 #include "app/router.hpp"
@@ -41,12 +43,14 @@ class HomeScreen : public wnk::ui::Screen {
  private:
     struct Row {
         std::string name;
+        std::string provider;  // whose items these are (differs per row in the mixed home)
         bool horizontal = false;
         std::vector<runtime::SearchResult> items;
         wnk::ui::Label *title = nullptr;
         wnk::ui::CollectionView *rail = nullptr;
     };
     struct PendingSection {
+        std::string provider;
         int index;
         double not_before_ms;
     };
@@ -55,8 +59,10 @@ class HomeScreen : public wnk::ui::Screen {
     std::string chosen_provider() const;
     std::string random_provider() const;
     void load(wnk::ui::Ui &ui, const std::string &provider);
-    void request_section(wnk::ui::Ui &ui, int index);
-    Row &row_for(const std::string &name, bool horizontal);
+    void request_section(wnk::ui::Ui &ui, const std::string &provider, int index);
+    void load_mix(wnk::ui::Ui &ui);
+    bool mixed() const;
+    Row &row_for(const std::string &name, bool horizontal, const std::string &provider);
     void rebuild_row(Row &row);
     void pick_hero();
     void show_hero(const runtime::Details &d);
@@ -72,6 +78,7 @@ class HomeScreen : public wnk::ui::Screen {
 
     app::Services &s_;
     std::string provider_;  // shown provider name ("" when none)
+    unsigned load_gen_ = 0;  // bumped by load(): answers to an earlier load are dropped
     std::vector<std::unique_ptr<Row>> rows_;
     std::deque<PendingSection> pending_;
     std::vector<runtime::RuntimeClient::RequestId> requests_;
@@ -92,6 +99,7 @@ class HomeScreen : public wnk::ui::Screen {
     wnk::ui::Label *hero_kicker_ = nullptr, *hero_title_ = nullptr, *hero_meta_ = nullptr, *hero_plot_ = nullptr;
     PillButton *hero_play_ = nullptr, *hero_info_ = nullptr;
     runtime::SearchResult hero_item_;
+    std::string hero_provider_;
     wnk::ui::Column *state_ = nullptr;
     wnk::ui::Label *state_text_ = nullptr;
     PillButton *state_button_ = nullptr;

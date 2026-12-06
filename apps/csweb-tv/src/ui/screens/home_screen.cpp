@@ -33,6 +33,11 @@ const wnk::Size kPosterCell{theme::kPosterW, theme::kPosterH + 56};
 const wnk::Size kStillCell{theme::kStillW, theme::kStillH + 56};
 constexpr float kBannerH = 760;   // the featured banner, under the top bar
 constexpr float kTopClear = 200;  // the top bar's height plus a gap, when there is no banner
+// Perde's mixed home: random sections from several providers.
+constexpr const char *kMixProvider = "Perde:Karisik";
+constexpr size_t kMixSources = 10;   // providers asked
+constexpr size_t kMixParallel = 3;   // requests at a time (the runtime runs on the TV)
+constexpr int kMixFirstSections = 3;  // a section among the first few (the newest, the popular)
 }  // namespace
 
 HomeScreen::HomeScreen(app::Services &s) : Screen("Ana Sayfa"), s_(s) {
@@ -71,7 +76,7 @@ HomeScreen::HomeScreen(app::Services &s) : Screen("Ana Sayfa"), s_(s) {
     auto &buttons = hero_->add<wnk::ui::Row>(18);
     buttons.set_padding({0, 14, 0, 0});
     hero_play_ = &buttons.add<PillButton>("Detaylar", "play", PillButton::Style::Primary, [this](Ui &ui) {
-        if (!hero_item_.url.empty()) s_.router->open_details(ui, provider_, hero_item_);
+        if (!hero_item_.url.empty()) s_.router->open_details(ui, hero_provider_, hero_item_);
     }, 72);
     hero_play_->name = "home.hero.open";
     hero_info_ = &buttons.add<PillButton>("", "refresh", PillButton::Style::Glass, [this](Ui &) { pick_hero(); }, 72);
@@ -222,6 +227,7 @@ std::string HomeScreen::chosen_provider() const {
     // HomeViewModel.loadAndCancel: the stored provider if it is loaded, else nothing (CloudStream does
     // not pick one by itself; the viewer chooses).
     const std::string want = s_.settings->get_string(kHomeProvider);
+    if (want.empty() || want == kMixProvider) return kMixProvider;  // Perde: mixed until one is chosen
     for (const auto &p : s_.plugins->providers()) {
         if (p.name == want) return p.name;
     }
@@ -260,7 +266,7 @@ void HomeScreen::refresh(Ui &ui) {
         return;
     }
     const std::string want = chosen_provider();
-    if (want.empty() && s_.plugins->loading()) {
+    if ((want.empty() || want == kMixProvider) && s_.plugins->loading()) {
         set_state_text("Eklentiler yükleniyor…", StateAction::None);  // the stored provider may still load
         return;
     }
@@ -277,7 +283,12 @@ void HomeScreen::load(Ui &ui, const std::string &provider) {
     set_banner(false);
     backdrop_->set_url({});
     provider_ = provider;
-    provider_button_->set_text(provider.empty() ? "Kaynak: yok" : provider);
+    load_gen_++;
+    provider_button_->set_text(provider.empty() ? "Kaynak: yok" : mixed() ? "Karışık" : provider);
+    if (mixed()) {
+        load_mix(ui);
+        return;
+    }
     if (provider.empty()) {
         set_state_text("Burada gösterilecek kaynağı seç ya da Ara'yı kullan.", StateAction::ChooseSource);
         return;
@@ -294,19 +305,48 @@ void HomeScreen::load(Ui &ui, const std::string &provider) {
     first_row_logged_ = false;
     for (size_t i = 0; i < p->main_page.size(); i++) {
         const double at = p->sequential_main_page ? now + double(i) * double(p->sequential_delay_ms) : now;
-        pending_.push_back({static_cast<int>(i), at});
+        pending_.push_back({provider, static_cast<int>(i), at});
     }
     // Sequential providers: one section at a time (the next is scheduled when the previous ends).
 }
 
+bool HomeScreen::mixed() const { return provider_ == kMixProvider; }
+
+void HomeScreen::load_mix(Ui &ui) {
+    std::vector<std::string> names;
+    for (const auto &p : settings::preferred_providers(s_.plugins->providers(), settings::read_filters(*s_.settings), true)) {
+        if (p.has_main_page && !p.main_page.empty()) names.push_back(p.name);
+    }
+    if (names.empty()) {
+        set_state_text("Ana sayfası olan kaynak yok. Kaynak seç ya da Ara'yı kullan.", StateAction::ChooseSource);
+        return;
+    }
+    std::shuffle(names.begin(), names.end(), rng_);
+    if (names.size() > kMixSources) names.resize(kMixSources);
+    set_state_text("Yükleniyor: karışık içerik…", StateAction::None);
+    WNK_LOGI(kCat, "home: mixed, %zu providers", names.size());
+    requested_ms_ = ui.now_ms();
+    first_row_logged_ = false;
+    for (const auto &name : names) {
+        const runtime::Provider *p = s_.plugins->provider(name);
+        if (!p) continue;
+        const int last = std::min<int>(kMixFirstSections, static_cast<int>(p->main_page.size())) - 1;
+        pending_.push_back({name, std::uniform_int_distribution<int>(0, last)(rng_), requested_ms_});
+    }
+}
+
 void HomeScreen::update(Ui &ui, float dt) {
     Screen::update(ui, dt);
-    const runtime::Provider *p = provider_.empty() ? nullptr : s_.plugins->provider(provider_);
-    const bool sequential = p && p->sequential_main_page;
-    while (!pending_.empty() && pending_.front().not_before_ms <= ui.now_ms() && (!sequential || requests_.empty())) {
-        const int index = pending_.front().index;
+    while (!pending_.empty() && pending_.front().not_before_ms <= ui.now_ms()) {
+        if (mixed()) {
+            if (requests_.size() >= kMixParallel) break;
+        } else {
+            const runtime::Provider *p = s_.plugins->provider(pending_.front().provider);
+            if (p && p->sequential_main_page && !requests_.empty()) break;
+        }
+        const PendingSection next = pending_.front();
         pending_.pop_front();
-        request_section(ui, index);
+        request_section(ui, next.provider, next.index);
     }
     if (ui.now_ms() - last_clock_ms_ > 10000) {
         last_clock_ms_ = ui.now_ms();
@@ -317,12 +357,14 @@ void HomeScreen::update(Ui &ui, float dt) {
     }
 }
 
-HomeScreen::Row &HomeScreen::row_for(const std::string &name, bool horizontal) {
-    for (auto &r : rows_) if (r->name == name) return *r;
+HomeScreen::Row &HomeScreen::row_for(const std::string &name, bool horizontal, const std::string &provider) {
+    for (auto &r : rows_) if (r->name == name && r->provider == provider) return *r;
     auto row = std::make_unique<Row>();
     row->name = name;
+    row->provider = provider;
     row->horizontal = horizontal;
-    row->title = &rows_box_->add<Label>(name.empty() ? provider_ : name);
+    const std::string shown = name.empty() ? provider : mixed() ? provider + " · " + name : name;
+    row->title = &rows_box_->add<Label>(shown);
     row->title->set_bold(true).set_font_size(theme::kHeadline);
     const wnk::Size cell = horizontal ? kStillCell : kPosterCell;
     row->rail = &rows_box_->add<CollectionView>(Axis::Horizontal, 1, cell, 28);
@@ -330,7 +372,7 @@ HomeScreen::Row &HomeScreen::row_for(const std::string &name, bool horizontal) {
     row->rail->set_height(Dim::fixed(cell.h + 40));
     Row *raw = row.get();
     row->rail->on_activate = [this, raw](Ui &ui, size_t i) {
-        if (i < raw->items.size()) s_.router->open_details(ui, provider_, raw->items[i]);
+        if (i < raw->items.size()) s_.router->open_details(ui, raw->provider, raw->items[i]);
     };
     rows_.push_back(std::move(row));
     return *rows_.back();
@@ -346,8 +388,8 @@ void HomeScreen::rebuild_row(Row &row) {
     });
 }
 
-void HomeScreen::request_section(Ui &, int index) {
-    const std::string provider = provider_;
+void HomeScreen::request_section(Ui &, const std::string &provider, int index) {
+    const unsigned shown = load_gen_;  // a later load drops this answer
     // One request answers one MainPageData; its HomePageResponse may hold several HomePageLists, each
     // a row of its own (a "section" event starts each).
     struct List {
@@ -377,9 +419,9 @@ void HomeScreen::request_section(Ui &, int index) {
                 acc->back().items.push_back(runtime::parse_search_result(e));
             }
         },
-        core::guarded(life_.weak(), [this, acc, empty, provider, index, id](bool ok, const std::string &error) {
+        core::guarded(life_.weak(), [this, acc, empty, provider, shown, index, id](bool ok, const std::string &error) {
             requests_.erase(std::remove(requests_.begin(), requests_.end(), *id), requests_.end());
-            if (provider != provider_) return;
+            if (shown != load_gen_) return;
             size_t items = 0;
             for (const List &l : *acc) items += l.items.size();
             if (!ok && items == 0) {
@@ -397,13 +439,16 @@ void HomeScreen::request_section(Ui &, int index) {
             }
             for (List &l : *acc) {
                 if (l.items.empty()) continue;
-                Row &row = row_for(l.name, l.horizontal);
+                Row &row = row_for(l.name, l.horizontal, provider);
+                if (mixed()) std::shuffle(l.items.begin(), l.items.end(), rng_);
                 for (auto &it : l.items) row.items.push_back(std::move(it));
                 rebuild_row(row);
             }
             if (items > 0 && !hero_set_) pick_hero();
             if (requests_.empty() && pending_.empty()) {
-                set_state_text(rows_.empty() ? provider_ + " boş döndü. Sonra tekrar dene ya da başka kaynak seç." : "",
+                set_state_text(rows_.empty() ? (mixed() ? std::string("Kaynaklardan içerik gelmedi. Sonra tekrar dene ya da bir kaynak seç.")
+                                                        : provider_ + " boş döndü. Sonra tekrar dene ya da başka kaynak seç.")
+                                             : "",
                                rows_.empty() ? StateAction::ChooseSource : StateAction::None);
             } else if (!rows_.empty()) {
                 set_state_text("", StateAction::None);
@@ -414,32 +459,34 @@ void HomeScreen::request_section(Ui &, int index) {
 
 void HomeScreen::pick_hero() {
     // CloudStream's preview: shuffle every item of every row, distinct by url, and load the details.
-    std::vector<runtime::SearchResult> all;
+    std::vector<std::pair<runtime::SearchResult, std::string>> all;  // item, its provider
     std::set<std::string> seen(hero_seen_.begin(), hero_seen_.end());
     for (const auto &r : rows_) {
         for (const auto &it : r->items) {
-            if (!it.url.empty() && seen.insert(it.url).second) all.push_back(it);
+            if (!it.url.empty() && seen.insert(it.url).second) all.emplace_back(it, r->provider);
         }
     }
     if (all.empty()) return;
     std::shuffle(all.begin(), all.end(), rng_);
-    const runtime::SearchResult item = all.front();
+    const runtime::SearchResult item = all.front().first;
+    const std::string provider = all.front().second;
+    const unsigned shown = load_gen_;
     hero_seen_.push_back(item.url);
     hero_set_ = true;
-    const std::string provider = provider_;
     auto details = std::make_shared<runtime::Details>();
     s_.runtime->request({{"op", "details"}, {"provider", provider}, {"url", item.url}, {"limit", 1}},
                         [details](const nlohmann::json &e) {
                             if (e.value("event", "") == "details") *details = runtime::parse_details(e);
                         },
-                        core::guarded(life_.weak(), [this, item, details, provider](bool ok, const std::string &) {
-                            if (provider != provider_) return;
+                        core::guarded(life_.weak(), [this, item, details, provider, shown](bool ok, const std::string &) {
+                            if (shown != load_gen_) return;
                             if (!ok || details->name.empty()) {
                                 hero_set_ = false;
                                 if (hero_seen_.size() < 5) pick_hero();  // try another item, a few times
                                 return;
                             }
                             hero_item_ = item;
+                            hero_provider_ = provider;
                             show_hero(*details);
                         }));
 }
@@ -452,7 +499,7 @@ void HomeScreen::set_banner(bool shown) {
 
 void HomeScreen::show_hero(const runtime::Details &d) {
     set_banner(true);
-    hero_kicker_->set_text("ÖNE ÇIKAN · " + provider_);
+    hero_kicker_->set_text("ÖNE ÇIKAN · " + hero_provider_);
     hero_title_->set_text(d.name);
     std::string meta;
     auto add = [&meta](const std::string &s) {
@@ -479,7 +526,7 @@ void HomeScreen::open_provider_picker(Ui &ui) {
     static constexpr int kColumns = 3;
     static constexpr float kContent = GlassDialog::content_width(kPanel);
     static constexpr float kTileWidth = (kContent - kGap * (kColumns - 1)) / kColumns;
-    auto dialog = std::make_unique<GlassDialog>("Kaynak seç", "Ana sayfa bir seferde tek kaynak gösterir.");
+    auto dialog = std::make_unique<GlassDialog>("Kaynak seç", "Karışık: kurulu kaynaklardan rastgele bölümler. Ya da tek bir kaynak seç.");
     GlassDialog *dlg = dialog.get();
     dlg->set_panel_width(kPanel);
     const auto valid = settings::preferred_providers(s_.plugins->providers(), settings::read_filters(*s_.settings), true);
@@ -520,6 +567,7 @@ void HomeScreen::open_provider_picker(Ui &ui) {
             return &b;
         };
         tile("Hiçbiri", "", kNoneProvider, provider_.empty());
+        tile("Karışık", "refresh", kMixProvider, provider_ == kMixProvider);
         tile("Rastgele", "refresh", kRandomProvider, false);
         // Then the providers by lower-case name (pinned providers are not built).
         const auto providers = settings::home_providers(valid, types);

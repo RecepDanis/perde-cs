@@ -287,7 +287,7 @@ void SettingsScreen::refresh() {
     }
     profiles_->set_value(s_.profiles.current().name + (s_.profiles.all().size() > 1 ? " · " + std::to_string(s_.profiles.all().size()) + " profil" : ""));
     const std::string home = s_.settings->get_string(settings::kHomeProvider);
-    home_->set_text("Ana Sayfa kaynağı: " + (home.empty() ? std::string("seçilmedi") : home) + " (Ana Sayfa'dan değiştir)");
+    home_->set_text("Ana Sayfa kaynağı: " + (home.empty() || home == "Perde:Karisik" ? std::string("Karışık") : home == "NONE" ? std::string("yok") : home) + " (Ana Sayfa'dan değiştir)");
     std::string state;
     switch (s_.runtime->state()) {
         case runtime::RuntimeClient::State::Stopped: state = "durdu"; break;

@@ -213,6 +213,21 @@ void RepositoryScreen::rebuild() {
     for (const auto &sp : plugins_) {
         (s_.plugins->installed_plugin(repo_.url, sp.internal_name) ? installed : available).push_back(&sp);
     }
+    if (!jump_from_.empty() &&
+        (s_.plugins->installed_plugin(repo_.url, jump_from_) != nullptr) != jump_was_installed_) {
+        // The plugin changed part: follow its old neighbour if focus was still on that plugin.
+        if (focus_suffix == "." + jump_from_ && !jump_to_.empty()) focus_suffix = "." + jump_to_;
+        jump_from_.clear();
+        jump_to_.clear();
+    }
+    // The plugin after this one in its part (else the one before): where focus goes when it leaves.
+    auto neighbour = [&installed, &available](size_t k) {
+        const bool in_installed = k < installed.size();
+        const auto &part = in_installed ? installed : available;
+        const size_t i = in_installed ? k : k - installed.size();
+        if (i + 1 < part.size()) return part[i + 1]->internal_name;
+        return i > 0 ? part[i - 1]->internal_name : std::string();
+    };
     auto heading = [this](const std::string &text) {
         list_->add<Label>(text).set_bold(true).set_color(theme::kAccent).set_padding({0, 16, 0, 0});
     };
@@ -234,6 +249,7 @@ void RepositoryScreen::rebuild() {
         if (!sp.description.empty()) detail += "\n" + sp.description;
         auto row = item_row(*list_, sp.name.empty() ? sp.internal_name : sp.name, detail);
         const plugins::SitePlugin plugin = sp;
+        const std::string next = neighbour(k);
         if (busy_ == sp.internal_name) {
             // Focusable, so focus stays on this row while the work runs.
             row.buttons->add<PillButton>(ip ? "İşleniyor…" : "Kuruluyor…", "", PillButton::Style::Glass, ClickHandler{}, 60)
@@ -243,13 +259,17 @@ void RepositoryScreen::rebuild() {
         auto finish = [this](const char *what) {
             return core::guarded(life_.weak(), [this, what](bool ok, const std::string &error) {
                 busy_.clear();
+                if (!ok) jump_from_.clear();
                 if (Ui *u = this->ui()) u->toast(ok ? std::string(what) : error, ok ? 2000 : 4500);
                 rebuild();
             });
         };
         if (!ip) {
-            auto &b = row.buttons->add<PillButton>("Kur", "download", PillButton::Style::Glass, [this, plugin, finish](Ui &) {
+            auto &b = row.buttons->add<PillButton>("Kur", "download", PillButton::Style::Glass, [this, plugin, finish, next](Ui &) {
                 busy_ = plugin.internal_name;
+                jump_from_ = plugin.internal_name;
+                jump_to_ = next;
+                jump_was_installed_ = false;
                 s_.plugins->install(repo_, plugin, finish("Kuruldu"));
                 rebuild();
             }, 60);
@@ -272,8 +292,11 @@ void RepositoryScreen::rebuild() {
             settings.accessible_label = "Eklenti ayarları";
             settings.name = "plugin.settings." + sp.internal_name;
         }
-        auto &remove = row.buttons->add<PillButton>("", "trash", PillButton::Style::Glass, [this, mine, finish](Ui &) {
+        auto &remove = row.buttons->add<PillButton>("", "trash", PillButton::Style::Glass, [this, mine, finish, next](Ui &) {
             busy_ = mine.internal_name;
+            jump_from_ = mine.internal_name;
+            jump_to_ = next;
+            jump_was_installed_ = true;
             s_.plugins->uninstall(mine.id, finish("Kaldırıldı"));
             rebuild();
         }, 60);

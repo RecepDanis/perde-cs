@@ -46,6 +46,10 @@ class RepositoryScreen : public wnk::ui::Screen {
     std::string error_;
     bool fetching_ = false;
     std::string busy_;  // plugin being installed or removed
+    // Perde: installing moves a plugin to the Installed part at the top (removing, back down); focus
+    // then goes to its neighbour in the list it left, so a long list is not scrolled back to the start.
+    std::string jump_from_, jump_to_;
+    bool jump_was_installed_ = false;
     wnk::ui::Column *list_ = nullptr;
     wnk::ui::Label *status_ = nullptr;
     core::Signal::Subscription sub_;
